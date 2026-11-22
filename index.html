@@ -140,6 +140,41 @@ footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
   .top{padding:12px}
   .seg button{padding:7px 9px;font-size:13px}
 }
+
+/* =====================================================================
+   โมดูลใหม่: Vehicle Route Timeline (แยกจากระบบเดิม — prefix rt-)
+   ===================================================================== */
+.rt-card{border-color:#5b3a86;background:linear-gradient(180deg,#14203a,#0e1a2f)}
+.rt-card h2{display:flex;align-items:center;gap:8px}
+.rt-toggle{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#0a1426;border:1px solid #2a4066;border-radius:10px;cursor:pointer;font-weight:500}
+.rt-toggle input{accent-color:#d946ef;width:18px;height:18px}
+.rt-panel{margin-top:12px;display:none}
+.rt-panel.on{display:block}
+.rt-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.rt-btns .full{grid-column:1/-1;justify-content:center}
+.rt-btns .btn{justify-content:center}
+.btn.rt-main{background:#d946ef;color:#fff}
+.rt-msg{margin:10px 0 0;padding:8px 10px;border-radius:8px;font-size:12.5px;display:none;line-height:1.5}
+.rt-msg.on{display:block}
+.rt-msg.err{background:rgba(251,113,133,.12);border:1px solid #fb7185;color:#fecdd3}
+.rt-msg.ok{background:rgba(45,212,191,.1);border:1px solid #1d7f74;color:#c7f5ee}
+.rt-warn{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:rgba(251,191,36,.1);border:1px solid #a47a12;color:#fde7a3;font-size:12.5px;line-height:1.5}
+.rt-wrap{display:none;max-width:1800px;margin:0 auto;padding:0 14px 14px}
+.rt-wrap.on{display:block}
+.rt-wrap .card{border-color:#5b3a86}
+.rt-num{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:#d946ef;color:#fff;font-weight:700;border:2px solid #fff}
+.rt-pin{background:none;border:0}
+.rt-pin div{width:34px;height:34px;border-radius:50%;background:#d946ef;color:#fff;border:3px solid #fff;display:grid;place-items:center;
+  font-weight:700;font-size:15px;font-family:Arial,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.65),0 0 0 3px rgba(217,70,239,.35)}
+.rt-pin.big div{font-size:12px}
+.rt-arrow{background:none;border:0}
+.rt-arrow svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.rt-pp b{display:block;font-size:14px;margin-bottom:6px}
+.rt-pp .row{display:flex;justify-content:space-between;gap:14px;padding:3px 0;border-bottom:1px solid var(--line)}
+.rt-pp .row span{color:var(--muted)}
+.rt-pp .row strong{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+table.main tbody#rtRows tr.rt-hl{background:rgba(217,70,239,.18)}
+@media(max-width:1000px){ .rt-wrap{padding:0 8px 10px} }
 </style>
 </head>
 
@@ -194,6 +229,31 @@ footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
       <p class="muted" style="margin:-4px 0 10px">คลิกเพื่อซูมไปยังหมุดบนแผนที่</p>
       <div id="hotspots" class="hslist"><p class="muted">ยังไม่มีข้อมูล</p></div>
     </section>
+
+    <!-- ===== โมดูลใหม่: วิเคราะห์เส้นทาง (ปิดไว้เป็นค่าเริ่มต้น) ===== -->
+    <section class="card rt-card" id="rtCard">
+      <h2>🚗 วิเคราะห์เส้นทางการเดินทางของรถผ่านกล้อง</h2>
+      <label class="rt-toggle"><input type="checkbox" id="rtToggle"> เปิดใช้งานฟังก์ชันวิเคราะห์เส้นทาง</label>
+      <p class="muted" style="margin:8px 0 0" id="rtHint">ปิดอยู่ — ระบบทำงานตามปกติ</p>
+
+      <div class="rt-panel" id="rtPanel">
+        <div class="fgrid">
+          <label class="f full">ทะเบียนรถที่ต้องการวิเคราะห์
+            <select id="rtPlate"><option value="">— เลือกทะเบียนรถ —</option></select>
+          </label>
+          <label class="f">วันที่เริ่มต้น (Start Date)<input id="rtStart" type="date"></label>
+          <label class="f">วันที่สิ้นสุด (End Date)<input id="rtEnd" type="date"></label>
+        </div>
+        <p class="muted" style="margin:8px 0 0">ไม่ระบุวันที่ = ใช้ข้อมูลทุกวันของทะเบียนที่เลือก (ฟังก์ชันนี้ไม่ผูกกับตัวกรองด้านบน)</p>
+        <div class="rt-btns">
+          <button class="btn rt-main full" id="rtGo">🧭 วิเคราะห์เส้นทาง</button>
+          <button class="btn ghost" id="rtClear">🧹 ล้างเส้นทาง</button>
+          <button class="btn ghost" id="rtFit">🔍 ดูเส้นทางทั้งหมด</button>
+        </div>
+        <div class="rt-msg" id="rtMsg"></div>
+        <div class="rt-warn">⚠️ เส้นเชื่อมแสดง<b>ลำดับการตรวจพบตามเวลา</b>ระหว่างตำแหน่งกล้องเท่านั้น ไม่ใช่เส้นทางถนนที่รถใช้จริง และไม่ใช่หลักฐานยืนยันเส้นทางที่รถเคลื่อนที่</div>
+      </div>
+    </section>
   </aside>
 
   <!-- ===== แผนที่ ===== -->
@@ -230,6 +290,23 @@ footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
     </div>
   </section>
 </main>
+
+<!-- ===== โมดูลใหม่: ตารางลำดับการเดินทาง (แสดงเมื่อวิเคราะห์เส้นทางแล้วเท่านั้น) ===== -->
+<div class="rt-wrap" id="rtWrap">
+  <section class="card">
+    <h2>🚗 ตารางลำดับการเดินทาง (Vehicle Route Timeline)</h2>
+    <p id="rtTableStatus" class="muted" style="margin:-4px 0 10px"></p>
+    <div class="tablewrap">
+      <table class="main">
+        <thead><tr>
+          <th>ลำดับ</th><th>ทะเบียนรถ</th><th>จุดติดตั้งกล้อง</th><th>วันที่ (พ.ศ.)</th><th>เวลา</th><th>Latitude</th><th>Longitude</th>
+        </tr></thead>
+        <tbody id="rtRows"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin:10px 0 0">⚠️ เส้นเชื่อมแสดงลำดับการตรวจพบตามเวลา ไม่ใช่หลักฐานยืนยันเส้นทางถนนที่รถใช้จริง</p>
+  </section>
+</div>
 
 <footer>
   ™ ฝ่ายวิเคราะห์ข้อมูล ชุดปฏิบัติการพิเศษ<br>
@@ -680,6 +757,232 @@ initMap();
 if (EMBEDDED.length) processRows(EMBEDDED, EMBEDDED_NAME);
 else $('status').textContent = 'กรุณานำเข้าไฟล์ Excel หรือ CSV';
 window.addEventListener('load', () => map.invalidateSize());
+</script>
+
+<!-- =====================================================================
+     โมดูลใหม่: Vehicle Route Timeline
+     แยกเป็นสคริปต์อิสระ อ่านข้อมูลจาก allRows (อ่านอย่างเดียว) และใช้ map เดิม
+     ไม่แก้ไข/เรียกใช้ฟังก์ชันกรอง นำเข้า ส่งออก หรือวาดหมุดเดิม
+     ===================================================================== -->
+<script>
+(function () {
+  'use strict';
+  const $q = id => document.getElementById(id);
+  const RT_COLOR = '#d946ef';
+  const RT_LINE = '#e879f9';
+
+  let enabled = false;
+  let route = null;                 // { plate, pts:[{n,row}] }
+  let layer = null;                 // layerGroup ของเส้นทาง
+  let arrowLayer = null;
+  let markers = [];
+  let highlighted = null;
+
+  function ensurePane() {
+    if (!map.getPane('rtPane')) {
+      const p = map.createPane('rtPane');
+      p.style.zIndex = 650;
+    }
+  }
+
+  function showMsg(text, type) {
+    const el = $q('rtMsg');
+    if (!text) { el.className = 'rt-msg'; el.innerHTML = ''; return; }
+    el.className = 'rt-msg on ' + (type || 'ok');
+    el.innerHTML = text;
+  }
+
+  /* ----- รายชื่อทะเบียน: อ่านจาก allRows ----- */
+  function refreshPlates() {
+    const sel = $q('rtPlate');
+    const keep = sel.value;
+    const plates = [...new Set((typeof allRows !== 'undefined' ? allRows : []).map(r => r.plate))].sort();
+    sel.innerHTML = '<option value="">— เลือกทะเบียนรถ —</option>' +
+      plates.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    if (plates.includes(keep)) sel.value = keep;
+  }
+
+  // ตรวจจับเมื่อระบบเดิมนำเข้าไฟล์ใหม่ (รายการทะเบียนเดิมถูกสร้างใหม่) โดยไม่แก้ฟังก์ชันเดิม
+  new MutationObserver(() => {
+    refreshPlates();
+    if (route) clearRoute(true);       // ข้อมูลเปลี่ยน → ล้างเส้นทางเก่า
+  }).observe($q('plate'), { childList: true });
+
+  /* ----- เปิด/ปิดฟังก์ชัน ----- */
+  $q('rtToggle').addEventListener('change', e => {
+    enabled = e.target.checked;
+    $q('rtPanel').classList.toggle('on', enabled);
+    $q('rtHint').textContent = enabled
+      ? 'เปิดใช้งานแล้ว — เลือกทะเบียนรถและช่วงวันที่ แล้วกด "วิเคราะห์เส้นทาง"'
+      : 'ปิดอยู่ — ระบบทำงานตามปกติ';
+    if (enabled) refreshPlates();
+    else { clearRoute(true); showMsg(''); }
+  });
+
+  /* ----- วิเคราะห์ ----- */
+  function analyze() {
+    showMsg('');
+    const plate = $q('rtPlate').value;
+    if (!plate) { showMsg('⚠️ กรุณาเลือกทะเบียนรถก่อนเริ่มวิเคราะห์', 'err'); return; }
+    if (!allRows || !allRows.length) { showMsg('⚠️ ยังไม่มีข้อมูล กรุณานำเข้าไฟล์ Excel / CSV ก่อน', 'err'); return; }
+
+    const s = $q('rtStart').value, e = $q('rtEnd').value;
+    if (s && e && s > e) { showMsg('⚠️ วันที่เริ่มต้นต้องไม่หลังวันที่สิ้นสุด', 'err'); return; }
+
+    const mine = allRows.filter(r => r.plate === plate && !r.isDup);
+    let noTime = 0, noCoord = 0;
+    const usable = [];
+    for (const r of mine) {
+      if (!r.date) { noTime++; continue; }                         // วันเวลาไม่สมบูรณ์
+      const k = dayKey(r.date);
+      if ((s && k < s) || (e && k > e)) continue;                  // นอกช่วงวันที่
+      if (!r.valid) { noCoord++; continue; }                       // พิกัดใช้ไม่ได้
+      usable.push(r);
+    }
+    usable.sort((a, b) => (a.date - b.date) || (a.id - b.id));
+    const skipped = noTime + noCoord;
+    const skipTxt = skipped
+      ? `<br>ไม่สามารถใช้สร้างเส้นทางได้ <b>${skipped}</b> รายการ (วันเวลาไม่สมบูรณ์ ${noTime} / พิกัดไม่ถูกต้อง ${noCoord})`
+      : '';
+
+    clearRoute(true);
+    if (!usable.length) {
+      showMsg(`ไม่พบข้อมูลที่ใช้สร้างเส้นทางของทะเบียน <b>${esc(plate)}</b> ในช่วงวันที่ที่เลือก` + skipTxt, 'err');
+      return;
+    }
+
+    route = { plate, pts: usable.map((r, i) => ({ n: i + 1, row: r })) };
+    draw();
+    renderTable(skipped);
+    $q('rtWrap').classList.add('on');
+    fitRoute();
+    if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    showMsg(`วิเคราะห์เส้นทางทะเบียน <b>${esc(plate)}</b> สำเร็จ — ${usable.length} จุด` +
+      (usable.length < 2 ? ' (มีเพียง 1 จุด จึงไม่มีเส้นเชื่อม)' : '') + skipTxt, skipped ? 'err' : 'ok');
+  }
+
+  /* ----- วาดบนแผนที่ ----- */
+  function mkPin(n) {
+    return L.divIcon({
+      className: 'rt-pin' + (n > 99 ? ' big' : ''), iconSize: [34, 34], iconAnchor: [17, 17],
+      popupAnchor: [0, -18], tooltipAnchor: [0, -18],
+      html: `<div>${n}</div>`
+    });
+  }
+
+  function ppHtml(p) {
+    const r = p.row;
+    return `<div class="rt-pp">
+      <b>ลำดับที่ ${p.n} — ${esc(r.camera)}</b>
+      <div class="row"><span>ลำดับการผ่าน</span><strong>${p.n} / ${route.pts.length}</strong></div>
+      <div class="row"><span>ทะเบียนรถ</span><strong>${esc(r.plate)}</strong></div>
+      <div class="row"><span>จุดติดตั้งกล้อง</span><strong>${esc(r.camera)}</strong></div>
+      <div class="row"><span>วัน/เดือน/ปี (พ.ศ.)</span><strong>${fmtDate(r.date)}</strong></div>
+      <div class="row"><span>เวลา</span><strong>${fmtTime(r.date)} น.</strong></div>
+      <div class="row"><span>Latitude</span><strong>${r.lat}</strong></div>
+      <div class="row"><span>Longitude</span><strong>${r.lon}</strong></div>
+    </div>`;
+  }
+
+  function draw() {
+    ensurePane();
+    layer = L.layerGroup().addTo(map);
+    arrowLayer = L.layerGroup().addTo(map);
+    markers = [];
+    const ll = route.pts.map(p => [p.row.lat, p.row.lon]);
+
+    if (ll.length > 1) {
+      L.polyline(ll, { pane: 'rtPane', color: '#10061a', weight: 8, opacity: .55, interactive: false }).addTo(layer);
+      L.polyline(ll, { pane: 'rtPane', color: RT_LINE, weight: 4, opacity: .95, interactive: false }).addTo(layer);
+    }
+    route.pts.forEach(p => {
+      const m = L.marker([p.row.lat, p.row.lon], { icon: mkPin(p.n), pane: 'rtPane', zIndexOffset: p.n });
+      m.bindPopup(() => ppHtml(p), { maxWidth: 340, minWidth: 260, autoPanPadding: [30, 30] });
+      m.bindTooltip(`${p.n}. ${esc(p.row.camera)} — ${fmtTime(p.row.date)}`, { direction: 'top' });
+      m.addTo(layer);
+      markers.push(m);
+    });
+    drawArrows();
+    map.on('zoomend', drawArrows);
+  }
+
+  // ลูกศรกลางแต่ละช่วง ชี้จากจุด n → n+1 (คำนวณมุมตามหน้าจอ จึงคำนวณใหม่เมื่อซูม)
+  function drawArrows() {
+    if (!route || !arrowLayer) return;
+    arrowLayer.clearLayers();
+    for (let i = 0; i < route.pts.length - 1; i++) {
+      const a = route.pts[i].row, b = route.pts[i + 1].row;
+      if (a.lat === b.lat && a.lon === b.lon) continue;
+      const pa = map.latLngToContainerPoint([a.lat, a.lon]);
+      const pb = map.latLngToContainerPoint([b.lat, b.lon]);
+      if (Math.hypot(pb.x - pa.x, pb.y - pa.y) < 44) continue;     // ใกล้กันเกินไปไม่วาดลูกศร
+      const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
+      L.marker([(a.lat + b.lat) / 2, (a.lon + b.lon) / 2], {
+        pane: 'rtPane', interactive: false, keyboard: false,
+        icon: L.divIcon({
+          className: 'rt-arrow', iconSize: [22, 22], iconAnchor: [11, 11],
+          html: `<svg width="22" height="22" viewBox="0 0 22 22" style="transform:rotate(${ang}deg)" aria-hidden="true">
+            <path d="M3 4 L19 11 L3 18 L7 11 Z" fill="#fff" stroke="#a21caf" stroke-width="1.6" stroke-linejoin="round"/></svg>`
+        })
+      }).addTo(arrowLayer);
+    }
+  }
+
+  function fitRoute() {
+    if (!route || !route.pts.length) return;
+    const b = L.latLngBounds(route.pts.map(p => [p.row.lat, p.row.lon]));
+    if (route.pts.length === 1 || !b.isValid() || b.getNorthEast().equals(b.getSouthWest()))
+      map.setView(b.getCenter(), 16);
+    else map.fitBounds(b, { padding: [70, 70], maxZoom: 17 });
+  }
+
+  /* ----- ตาราง ----- */
+  function renderTable(skipped) {
+    const html = route.pts.map(p => `<tr data-n="${p.n}">
+      <td><span class="rt-num">${p.n}</span></td>
+      <td>${esc(p.row.plate)}</td>
+      <td class="cam" title="${esc(p.row.cameraFull)}">${esc(p.row.camera)}</td>
+      <td>${fmtDate(p.row.date)}</td><td>${fmtTime(p.row.date)}</td>
+      <td>${p.row.lat}</td><td>${p.row.lon}</td></tr>`).join('');
+    $q('rtRows').innerHTML = html;
+    $q('rtTableStatus').textContent =
+      `ทะเบียน ${route.plate} — ${route.pts.length} จุด เรียงจากเก่าไปใหม่` +
+      (skipped ? ` | ไม่สามารถใช้ ${skipped} รายการ` : '') + ' | คลิกแถวเพื่อซูมไปยังตำแหน่งกล้อง';
+  }
+
+  $q('rtRows').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-n]');
+    if (!tr || !route) return;
+    const n = +tr.dataset.n, p = route.pts[n - 1];
+    if (!p) return;
+    if (highlighted) highlighted.classList.remove('rt-hl');
+    tr.classList.add('rt-hl'); highlighted = tr;
+    if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    map.flyTo([p.row.lat, p.row.lon], Math.max(map.getZoom(), 17), { duration: .8 });
+    setTimeout(() => markers[n - 1] && markers[n - 1].openPopup(), 900);
+  });
+
+  /* ----- ล้างเส้นทาง (เฉพาะส่วนของโมดูลนี้) ----- */
+  function clearRoute(silent) {
+    map.off('zoomend', drawArrows);
+    if (layer) { map.removeLayer(layer); layer = null; }
+    if (arrowLayer) { map.removeLayer(arrowLayer); arrowLayer = null; }
+    markers = []; route = null; highlighted = null;
+    $q('rtRows').innerHTML = '';
+    $q('rtTableStatus').textContent = '';
+    $q('rtWrap').classList.remove('on');
+    if (!silent) showMsg('ล้างเส้นทางแล้ว (ข้อมูลหลักและหมุดกล้องเดิมไม่ถูกเปลี่ยนแปลง)', 'ok');
+  }
+
+  $q('rtGo').addEventListener('click', analyze);
+  $q('rtClear').addEventListener('click', () => clearRoute(false));
+  $q('rtFit').addEventListener('click', () => {
+    if (!route) { showMsg('⚠️ ยังไม่มีเส้นทาง กรุณากด "วิเคราะห์เส้นทาง" ก่อน', 'err'); return; }
+    if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    fitRoute();
+  });
+})();
 </script>
 </body>
 </html>
