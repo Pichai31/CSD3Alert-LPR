@@ -175,6 +175,35 @@ footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
 .rt-pp .row strong{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
 table.main tbody#rtRows tr.rt-hl{background:rgba(217,70,239,.18)}
 @media(max-width:1000px){ .rt-wrap{padding:0 8px 10px} }
+
+/* =====================================================================
+   โหมดวิเคราะห์เส้นทาง: ขยายแผนที่เต็มพื้นที่หน้าจอ (ใช้เมื่อ body มี class rt-mode)
+   ===================================================================== */
+body.rt-mode .app{
+  grid-template-columns:370px minmax(0,1fr);
+  grid-template-rows:max(520px,calc(100vh - var(--rt-hdr,72px) - 28px)) auto;
+  grid-template-rows:max(520px,calc(100dvh - var(--rt-hdr,72px) - 28px)) auto;
+  grid-template-areas:"side map" "table table";
+}
+body.rt-mode .side{min-height:0;overflow:auto;padding-right:2px}
+body.rt-mode .side .rt-card{order:-1}
+body.rt-mode .mapcard{display:flex;flex-direction:column;min-height:0}
+body.rt-mode .mapcard .maptools{flex:0 0 auto}
+body.rt-mode #map{flex:1 1 auto;height:auto;min-height:300px}
+body.rt-mode #mapStatus{flex:0 0 auto}
+@media(max-width:1000px){
+  body.rt-mode .app{
+    grid-template-columns:1fr;grid-template-rows:none;
+    grid-template-areas:"map" "side" "table";
+  }
+  body.rt-mode .side{overflow:visible}
+  body.rt-mode .mapcard{display:block}
+  body.rt-mode #map{
+    flex:none;min-height:380px;
+    height:calc(100vh - var(--rt-hdr,72px) - 130px);
+    height:calc(100dvh - var(--rt-hdr,72px) - 130px);
+  }
+}
 </style>
 </head>
 
@@ -982,6 +1011,36 @@ window.addEventListener('load', () => map.invalidateSize());
     if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     fitRoute();
   });
+})();
+</script>
+
+<!-- ปรับ Layout โหมดวิเคราะห์เส้นทาง (แยกจากระบบสร้างเส้นทาง — ไม่แตะตรรกะเดิม) -->
+<script>
+(function(){
+  'use strict';
+  const tg=document.getElementById('rtToggle');
+  const hdr=document.querySelector('header.top');
+  let t1=0,t2=0;
+  function measure(){
+    document.documentElement.style.setProperty('--rt-hdr',(hdr?hdr.offsetHeight:72)+'px');
+  }
+  function resizeMap(){
+    cancelAnimationFrame(t1); clearTimeout(t2);
+    t1=requestAnimationFrame(()=>{ if(typeof map!=='undefined'&&map) map.invalidateSize(); });
+    t2=setTimeout(()=>{ if(typeof map!=='undefined'&&map) map.invalidateSize(); },250);
+  }
+  function apply(){
+    measure();
+    document.body.classList.toggle('rt-mode',tg.checked);
+    resizeMap();
+  }
+  tg.addEventListener('change',apply);
+  // ปุ่มวิเคราะห์ / ล้าง / ดูทั้งหมด: ให้แผนที่ปรับขนาดใหม่หลังตารางเส้นทางเปลี่ยน
+  ['rtGo','rtClear','rtFit'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{
+    if(tg.checked){ document.body.classList.add('rt-mode'); measure(); resizeMap(); }
+  }));
+  window.addEventListener('resize',()=>{ if(tg.checked){ measure(); resizeMap(); } });
+  window.addEventListener('orientationchange',()=>{ if(tg.checked){ measure(); resizeMap(); } });
 })();
 </script>
 </body>
