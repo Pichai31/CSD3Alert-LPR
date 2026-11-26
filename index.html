@@ -1,1047 +1,406 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vehicle Passage Analysis Pro CSD3</title>
+<!--
+==========================================================================
+ PATCH: Real Road Network Route Analysis  (Vehicle Passage Analysis Pro CSD3)
+ แก้เฉพาะโมดูล Route เดิม (prefix rt-) — ไม่แตะ นำเข้า/กรอง/ค้นหา/สถิติ/Export
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+ ขั้นตอน (3 จุด):
+  [A] วาง CSS ในบล็อก A ไว้ "ก่อน </style>"
+  [B] แทนที่ <div class="rt-panel" id="rtPanel"> ... </div> เดิมทั้งก้อน ด้วยบล็อก B
+  [C] แทนที่ <script> ตัวที่ 2 (ที่ขึ้นต้น "โมดูลใหม่: Vehicle Route Timeline"
+      ทั้ง IIFE) ด้วยบล็อก C   — script ตัวที่ 1 และตัวที่ 3 (layout) ไม่ต้องแก้
+  ID เดิมที่คงไว้: rtToggle rtPlate rtStart rtEnd rtGo rtClear rtFit rtMsg rtWrap rtRows rtTableStatus
+==========================================================================
+-->
 
+<!-- ===================== [A] CSS ===================== -->
 <style>
-:root{
-  --bg:#08101e; --panel:#0e1a2f; --panel2:#132341; --line:#1f3354;
-  --text:#e8eef8; --muted:#8fa4c0; --accent:#2dd4bf; --amber:#fbbf24; --red:#fb7185; --blue:#38bdf8;
-}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--text);font-family:'Noto Sans Thai',Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5}
-button,input,select{font-family:inherit;font-size:14px}
-button{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-/* ---------- header ---------- */
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
-  padding:14px 20px;background:linear-gradient(180deg,#0f1f3a,#0b1629);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:12px}
-.brand-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;
-  background:linear-gradient(135deg,#0ea5a4,#2563eb)}
-.brand h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
-.brand p{margin:0;color:var(--muted);font-size:12.5px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:9px;border:1px solid transparent;
-  background:var(--accent);color:#062a2a;font-weight:600}
-.btn:hover{filter:brightness(1.08)}
-.btn.ghost{background:transparent;color:var(--text);border-color:#2b4268}
-.btn.ghost:hover{background:var(--panel2)}
-#file{display:none}
-
-/* ---------- layout ---------- */
-.app{display:grid;gap:14px;padding:14px;max-width:1800px;margin:0 auto;
-  grid-template-columns:370px minmax(0,1fr);
-  grid-template-areas:"side map" "side table"}
-.side{grid-area:side;display:flex;flex-direction:column;gap:14px;min-width:0}
-.mapcard{grid-area:map}
-.tablecard{grid-area:table}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
-.card h2{margin:0 0 10px;font-size:15px;font-weight:600}
-.muted{color:var(--muted);font-size:12.5px}
-
-/* ---------- filters ---------- */
-.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fgrid .full{grid-column:1/-1}
-label.f{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12.5px}
-input[type=text],input[type=date],select{width:100%;padding:9px 10px;background:#0a1426;color:var(--text);
-  border:1px solid #2a4066;border-radius:8px;color-scheme:dark}
-.chk{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px}
-.chk input{accent-color:var(--accent);width:16px;height:16px}
-
-/* ---------- kpis ---------- */
-.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kpi{padding:11px 12px;background:#0a1426;border:1px solid var(--line);border-radius:10px}
-.kpi span{color:var(--muted);font-size:12px}
-.kpi strong{display:block;font-size:22px;font-weight:700;line-height:1.25}
-.kpi strong.sm{font-size:14px;line-height:1.35;padding-top:3px}
-
-/* ---------- hotspot list ---------- */
-.hslist{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;padding-right:2px}
-.hs{display:flex;gap:10px;align-items:center;text-align:left;width:100%;padding:8px 10px;background:#0a1426;
-  border:1px solid var(--line);border-radius:10px;color:var(--text)}
-.hs:hover{border-color:var(--accent)}
-.hs-n{flex:0 0 34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:700;color:#07101d}
-.hs-b{flex:1;min-width:0;display:block}
-.hs-b b{display:block;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hs-b small{display:block;color:var(--muted);font-size:11.5px}
-.hs-b i{display:block;height:3px;border-radius:2px;margin-top:5px;opacity:.9}
-
-/* ---------- map ---------- */
-.maptools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.seg{display:inline-flex;background:#0a1426;border:1px solid #2a4066;border-radius:10px;padding:3px}
-.seg button{border:0;background:transparent;color:var(--muted);padding:7px 12px;border-radius:7px;font-weight:500}
-.seg button.on{background:var(--accent);color:#062a2a;font-weight:600}
-.legend{display:flex;gap:12px;align-items:center;color:var(--muted);font-size:12px;flex-wrap:wrap}
-.legend span{display:inline-flex;align-items:center;gap:5px}
-.legend b{width:11px;height:11px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
-#map{height:calc(100vh - 230px);min-height:520px;border-radius:12px;background:#0a1426;border:1px solid var(--line)}
-.leaflet-container{font-family:inherit}
-
-/* pin */
-.pin{background:none;border:0}
-.pin svg{display:block;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
-.arrow{background:none;border:0}
-
-/* popup + tooltip */
-.leaflet-popup-content-wrapper{background:var(--panel);color:var(--text);border:1px solid #2a4066;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.leaflet-popup-tip{background:var(--panel)}
-.leaflet-popup-content{margin:14px 14px 12px;font-size:13px;line-height:1.5}
-.leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
-.leaflet-tooltip{background:var(--panel);color:var(--text);border:1px solid #2a4066;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.leaflet-tooltip-top:before{border-top-color:#2a4066}
-.pp-head{display:flex;gap:10px;align-items:center;margin-bottom:10px;padding-right:14px}
-.pp-badge{flex:0 0 46px;height:46px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#07101d;font-weight:700;line-height:1}
-.pp-badge em{font-style:normal;font-size:18px}
-.pp-badge small{font-size:10px;font-weight:600;margin-top:2px}
-.pp-head b{display:block;font-size:14px;line-height:1.35}
-.pp-head small{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
-.pp-sec{margin:10px 0 5px;color:var(--accent);font-weight:600;font-size:12px}
-.pp-cam{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
-.pp-cam span{min-width:0}
-.pp-cam small{display:block;color:var(--muted);font-size:11px}
-.pp-cam strong{white-space:nowrap;color:var(--amber)}
-.pp-scroll{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.pp-scroll table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-.pp-scroll th,.pp-scroll td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-.pp-scroll th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:500}
-.pp-scroll td.cam{max-width:150px;overflow:hidden;text-overflow:ellipsis}
-
-/* ---------- table ---------- */
-.tablewrap{overflow:auto;max-height:440px;border:1px solid var(--line);border-radius:10px}
-table.main{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-table.main th,table.main td{padding:9px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
-table.main th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:500;z-index:1}
-table.main tbody tr{cursor:pointer}
-table.main tbody tr:hover{background:#12213b}
-table.main td.cam{max-width:360px;overflow:hidden;text-overflow:ellipsis}
-.tag{display:inline-block;min-width:26px;text-align:center;padding:1px 8px;border-radius:20px;font-weight:600;color:#07101d}
-
-footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
-
-/* ---------- responsive ---------- */
-@media(max-width:1000px){
-  .app{grid-template-columns:1fr;grid-template-areas:"map" "side" "table"}
-  #map{height:62vh;min-height:380px}
-}
-@media(max-width:600px){
-  .app{padding:8px;gap:10px}
-  .top{padding:12px}
-  .seg button{padding:7px 9px;font-size:13px}
-}
-
-/* =====================================================================
-   โมดูลใหม่: Vehicle Route Timeline (แยกจากระบบเดิม — prefix rt-)
-   ===================================================================== */
-.rt-card{border-color:#5b3a86;background:linear-gradient(180deg,#14203a,#0e1a2f)}
-.rt-card h2{display:flex;align-items:center;gap:8px}
-.rt-toggle{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#0a1426;border:1px solid #2a4066;border-radius:10px;cursor:pointer;font-weight:500}
-.rt-toggle input{accent-color:#d946ef;width:18px;height:18px}
-.rt-panel{margin-top:12px;display:none}
-.rt-panel.on{display:block}
-.rt-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.rt-btns .full{grid-column:1/-1;justify-content:center}
-.rt-btns .btn{justify-content:center}
-.btn.rt-main{background:#d946ef;color:#fff}
-.rt-msg{margin:10px 0 0;padding:8px 10px;border-radius:8px;font-size:12.5px;display:none;line-height:1.5}
-.rt-msg.on{display:block}
-.rt-msg.err{background:rgba(251,113,133,.12);border:1px solid #fb7185;color:#fecdd3}
-.rt-msg.ok{background:rgba(45,212,191,.1);border:1px solid #1d7f74;color:#c7f5ee}
-.rt-warn{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:rgba(251,191,36,.1);border:1px solid #a47a12;color:#fde7a3;font-size:12.5px;line-height:1.5}
-.rt-wrap{display:none;max-width:1800px;margin:0 auto;padding:0 14px 14px}
-.rt-wrap.on{display:block}
-.rt-wrap .card{border-color:#5b3a86}
-.rt-num{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:#d946ef;color:#fff;font-weight:700;border:2px solid #fff}
-.rt-pin{background:none;border:0}
-.rt-pin div{width:34px;height:34px;border-radius:50%;background:#d946ef;color:#fff;border:3px solid #fff;display:grid;place-items:center;
-  font-weight:700;font-size:15px;font-family:Arial,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.65),0 0 0 3px rgba(217,70,239,.35)}
-.rt-pin.big div{font-size:12px}
-.rt-arrow{background:none;border:0}
-.rt-arrow svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-.rt-pp b{display:block;font-size:14px;margin-bottom:6px}
-.rt-pp .row{display:flex;justify-content:space-between;gap:14px;padding:3px 0;border-bottom:1px solid var(--line)}
-.rt-pp .row span{color:var(--muted)}
-.rt-pp .row strong{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
-table.main tbody#rtRows tr.rt-hl{background:rgba(217,70,239,.18)}
-@media(max-width:1000px){ .rt-wrap{padding:0 8px 10px} }
-
-/* =====================================================================
-   โหมดวิเคราะห์เส้นทาง: ขยายแผนที่เต็มพื้นที่หน้าจอ (ใช้เมื่อ body มี class rt-mode)
-   ===================================================================== */
-body.rt-mode .app{
-  grid-template-columns:370px minmax(0,1fr);
-  grid-template-rows:max(520px,calc(100vh - var(--rt-hdr,72px) - 28px)) auto;
-  grid-template-rows:max(520px,calc(100dvh - var(--rt-hdr,72px) - 28px)) auto;
-  grid-template-areas:"side map" "table table";
-}
-body.rt-mode .side{min-height:0;overflow:auto;padding-right:2px}
-body.rt-mode .side .rt-card{order:-1}
-body.rt-mode .mapcard{display:flex;flex-direction:column;min-height:0}
-body.rt-mode .mapcard .maptools{flex:0 0 auto}
-body.rt-mode #map{flex:1 1 auto;height:auto;min-height:300px}
-body.rt-mode #mapStatus{flex:0 0 auto}
-@media(max-width:1000px){
-  body.rt-mode .app{
-    grid-template-columns:1fr;grid-template-rows:none;
-    grid-template-areas:"map" "side" "table";
-  }
-  body.rt-mode .side{overflow:visible}
-  body.rt-mode .mapcard{display:block}
-  body.rt-mode #map{
-    flex:none;min-height:380px;
-    height:calc(100vh - var(--rt-hdr,72px) - 130px);
-    height:calc(100dvh - var(--rt-hdr,72px) - 130px);
-  }
-}
+.rt-ctl{margin-top:12px;padding:10px;background:#0a1426;border:1px solid #2a4066;border-radius:10px;display:none;gap:10px;flex-direction:column}
+.rt-ctl.on{display:flex}
+.rt-ctl input[type=range]{width:100%;accent-color:#d946ef}
+.rt-pb{display:flex;gap:8px}.rt-pb .btn{flex:1;justify-content:center}.rt-pb select{width:90px}
+#rtNow{font-size:12.5px;color:var(--text);line-height:1.5}
+#rtNow small{color:var(--muted);display:block}
+.rt-legs{margin-top:10px;font-size:12px;max-height:150px;overflow:auto;display:none}
+.rt-legs.on{display:block}
+.rt-legs div{padding:4px 0;border-bottom:1px solid var(--line)}
+.rt-legs .bad{color:#fecdd3}.rt-legs .okk{color:#c7f5ee}
+.rt-pin{position:relative}
+.rt-pin.rt-pass div{opacity:1}
+.rt-pin.rt-fut div{opacity:.45}
+.rt-pin.rt-next div{box-shadow:0 0 0 5px rgba(251,191,36,.8),0 3px 8px rgba(0,0,0,.65)}
+.rt-lb{position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:700;
+  padding:0 6px;border-radius:8px;color:#fff;border:1px solid #fff;font-family:Arial,sans-serif}
+.rt-lb.START{background:#16a34a}.rt-lb.END{background:#dc2626}
+.rt-nf{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;padding:2px 8px;border-radius:8px;font:700 11px Arial;
+  background:#7f1d1d;color:#fff;border:1px solid #fb7185}
+.rt-car{font-size:26px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));text-align:center;line-height:30px}
 </style>
-</head>
 
-<body>
-<header class="top">
-  <div class="brand">
-    <div class="brand-ico">🚘</div>
-    <div>
-      <h1>Vehicle Passage Analysis Pro CSD3</h1>
-      <p>ระบบวิเคราะห์ข้อมูลการเดินทางในเส้นทาง</p>
-    </div>
+<!-- ===================== [B] HTML (แทน rtPanel เดิม) ===================== -->
+<div class="rt-panel" id="rtPanel">
+  <div class="fgrid">
+    <label class="f full">ทะเบียนรถที่ต้องการวิเคราะห์
+      <select id="rtPlate"><option value="">— เลือกทะเบียนรถ —</option></select>
+    </label>
+    <label class="f">วันที่เริ่มต้น (Start Date)<input id="rtStart" type="date"></label>
+    <label class="f">วันที่สิ้นสุด (End Date)<input id="rtEnd" type="date"></label>
   </div>
-  <div class="actions">
-    <label class="btn" for="file">📂 นำเข้าไฟล์ Excel / CSV</label>
-    <input id="file" type="file" accept=".xlsx,.xls,.csv">
-    <button class="btn ghost" id="export">⬇ ส่งออก CSV</button>
+  <p class="muted" style="margin:8px 0 0">ไม่ระบุวันที่ = ใช้ข้อมูลทุกวันของทะเบียนที่เลือก (ไม่ผูกกับตัวกรองด้านบน) — แต่ละวันคำนวณเส้นทางแยกกัน</p>
+  <div class="rt-btns">
+    <button class="btn rt-main full" id="rtGo">🧭 วิเคราะห์เส้นทาง (ตามถนนจริง)</button>
+    <button class="btn ghost" id="rtClear">🧹 ล้างเส้นทาง</button>
+    <button class="btn ghost" id="rtFit">🔍 ดูเส้นทางทั้งหมด</button>
   </div>
-</header>
-
-<main class="app">
-  <!-- ===== ด้านข้าง ===== -->
-  <aside class="side">
-    <section class="card">
-      <h2>ตัวกรองข้อมูล</h2>
-      <div class="fgrid">
-        <label class="f full">ทะเบียนรถ
-          <select id="plate"><option value="">ทุกทะเบียน</option></select>
-        </label>
-        <label class="f full">ค้นหาชื่อกล้อง
-          <input id="camera" type="text" placeholder="เช่น บายพาสชลบุรี, หนองขาม">
-        </label>
-        <label class="f">วันที่เริ่มต้น<input id="start" type="date"></label>
-        <label class="f">วันที่สิ้นสุด<input id="end" type="date"></label>
-        <label class="chk full"><input type="checkbox" id="dedupe" checked> ตัดรายการซ้ำ (ทะเบียน/กล้อง/เวลาเดียวกัน)</label>
-        <button class="btn ghost full" id="clear" style="justify-content:center">ล้างตัวกรอง</button>
-      </div>
-      <p id="status" class="muted" style="margin:10px 0 0">กำลังโหลดข้อมูล…</p>
-    </section>
-
-    <section class="card">
-      <h2>สรุปภาพรวม</h2>
-      <div class="kpis">
-        <div class="kpi"><span>ผ่านจุดทั้งหมด (ครั้ง)</span><strong id="kRows">0</strong></div>
-        <div class="kpi"><span>จุดตรวจจับ (พิกัด)</span><strong id="kSpots">0</strong></div>
-        <div class="kpi"><span>ทะเบียนไม่ซ้ำ</span><strong id="kPlates">0</strong></div>
-        <div class="kpi"><span>พบล่าสุด (พ.ศ.)</span><strong class="sm" id="kLatest">—</strong></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>จุดที่ผ่านบ่อยที่สุด</h2>
-      <p class="muted" style="margin:-4px 0 10px">คลิกเพื่อซูมไปยังหมุดบนแผนที่</p>
-      <div id="hotspots" class="hslist"><p class="muted">ยังไม่มีข้อมูล</p></div>
-    </section>
-
-    <!-- ===== โมดูลใหม่: วิเคราะห์เส้นทาง (ปิดไว้เป็นค่าเริ่มต้น) ===== -->
-    <section class="card rt-card" id="rtCard">
-      <h2>🚗 วิเคราะห์เส้นทางการเดินทางของรถผ่านกล้อง</h2>
-      <label class="rt-toggle"><input type="checkbox" id="rtToggle"> เปิดใช้งานฟังก์ชันวิเคราะห์เส้นทาง</label>
-      <p class="muted" style="margin:8px 0 0" id="rtHint">ปิดอยู่ — ระบบทำงานตามปกติ</p>
-
-      <div class="rt-panel" id="rtPanel">
-        <div class="fgrid">
-          <label class="f full">ทะเบียนรถที่ต้องการวิเคราะห์
-            <select id="rtPlate"><option value="">— เลือกทะเบียนรถ —</option></select>
-          </label>
-          <label class="f">วันที่เริ่มต้น (Start Date)<input id="rtStart" type="date"></label>
-          <label class="f">วันที่สิ้นสุด (End Date)<input id="rtEnd" type="date"></label>
-        </div>
-        <p class="muted" style="margin:8px 0 0">ไม่ระบุวันที่ = ใช้ข้อมูลทุกวันของทะเบียนที่เลือก (ฟังก์ชันนี้ไม่ผูกกับตัวกรองด้านบน)</p>
-        <div class="rt-btns">
-          <button class="btn rt-main full" id="rtGo">🧭 วิเคราะห์เส้นทาง</button>
-          <button class="btn ghost" id="rtClear">🧹 ล้างเส้นทาง</button>
-          <button class="btn ghost" id="rtFit">🔍 ดูเส้นทางทั้งหมด</button>
-        </div>
-        <div class="rt-msg" id="rtMsg"></div>
-        <div class="rt-warn">⚠️ เส้นเชื่อมแสดง<b>ลำดับการตรวจพบตามเวลา</b>ระหว่างตำแหน่งกล้องเท่านั้น ไม่ใช่เส้นทางถนนที่รถใช้จริง และไม่ใช่หลักฐานยืนยันเส้นทางที่รถเคลื่อนที่</div>
-      </div>
-    </section>
-  </aside>
-
-  <!-- ===== แผนที่ ===== -->
-  <section class="card mapcard" id="mapCard">
-    <div class="maptools">
-      <div class="seg" id="baseSeg" role="group" aria-label="ชนิดแผนที่">
-        <button data-base="road" class="on">🛣️ แผนที่เส้นทาง</button>
-        <button data-base="sat">🛰️ ดาวเทียม</button>
-        <button data-base="hybrid">🛰️ ดาวเทียม + ชื่อถนน</button>
-      </div>
-      <div class="legend">
-        <span><b style="background:#2dd4bf"></b>1 ครั้ง</span>
-        <span><b style="background:#fbbf24"></b>2–4 ครั้ง</span>
-        <span><b style="background:#fb7185"></b>5 ครั้งขึ้นไป</span>
-        <button class="btn ghost" id="fit" style="padding:6px 11px">ดูทุกจุด</button>
-      </div>
+  <div class="rt-msg" id="rtMsg"></div>
+  <div class="rt-ctl" id="rtCtl">
+    <label class="chk"><input type="checkbox" id="rtShow" checked> แสดงเส้นทางบนแผนที่</label>
+    <label class="f">แสดงเฉพาะวันที่<select id="rtDay"><option value="">ทุกวัน</option></select></label>
+    <input type="range" id="rtSlider" min="0" max="1000" value="0" aria-label="Timeline">
+    <div class="rt-pb">
+      <button class="btn ghost" id="rtPlay">▶ เล่น</button>
+      <select id="rtSpeed"><option value="1">x1</option><option value="2">x2</option><option value="4">x4</option><option value="8">x8</option></select>
     </div>
-    <div id="map"></div>
-    <p id="mapStatus" class="muted" style="margin:8px 0 0"></p>
-  </section>
-
-  <!-- ===== ตาราง ===== -->
-  <section class="card tablecard">
-    <h2>รายการตรวจพบทั้งหมด</h2>
-    <p id="tableStatus" class="muted" style="margin:-4px 0 10px"></p>
-    <div class="tablewrap">
-      <table class="main">
-        <thead><tr>
-          <th>ทะเบียน</th><th>จุดติดตั้งกล้อง</th><th>วันที่ (พ.ศ.)</th><th>เวลา</th>
-          <th>ละติจูด</th><th>ลองจิจูด</th><th>ผ่านจุดนี้รวม</th>
-        </tr></thead>
-        <tbody id="rows"><tr><td colspan="7">กรุณานำเข้าไฟล์</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-</main>
-
-<!-- ===== โมดูลใหม่: ตารางลำดับการเดินทาง (แสดงเมื่อวิเคราะห์เส้นทางแล้วเท่านั้น) ===== -->
-<div class="rt-wrap" id="rtWrap">
-  <section class="card">
-    <h2>🚗 ตารางลำดับการเดินทาง (Vehicle Route Timeline)</h2>
-    <p id="rtTableStatus" class="muted" style="margin:-4px 0 10px"></p>
-    <div class="tablewrap">
-      <table class="main">
-        <thead><tr>
-          <th>ลำดับ</th><th>ทะเบียนรถ</th><th>จุดติดตั้งกล้อง</th><th>วันที่ (พ.ศ.)</th><th>เวลา</th><th>Latitude</th><th>Longitude</th>
-        </tr></thead>
-        <tbody id="rtRows"></tbody>
-      </table>
-    </div>
-    <p class="muted" style="margin:10px 0 0">⚠️ เส้นเชื่อมแสดงลำดับการตรวจพบตามเวลา ไม่ใช่หลักฐานยืนยันเส้นทางถนนที่รถใช้จริง</p>
-  </section>
+    <div id="rtNow"></div>
+  </div>
+  <div class="rt-legs" id="rtLegs"></div>
+  <div class="rt-warn">⚠️ เส้นสีม่วงคือ <b>เส้นทางถนนที่ระบบคำนวณ (Calculated Road Route)</b> จาก OSRM ระหว่างตำแหน่งกล้องตามลำดับเวลาตรวจพบ
+    <b>ไม่ใช่ GPS Track จริงของรถ</b> และไม่ใช่หลักฐานยืนยันเส้นทางที่รถใช้ ตำแหน่งรถใน Playback เป็นการประมาณตามสัดส่วนเวลา</div>
 </div>
 
-<footer>
-  ™ ฝ่ายวิเคราะห์ข้อมูล ชุดปฏิบัติการพิเศษ<br>
-  ผู้พัฒนา ®ยามเหงา
-</footer>
-
-<script>
-'use strict';
-
-/* ข้อมูลจากไฟล์ที่แนบ (แสดงอัตโนมัติเมื่อเปิดหน้า — นำเข้าไฟล์ใหม่เพื่อแทนที่ได้) */
-const EMBEDDED_NAME = '';
-const EMBEDDED = [];
-const $ = id => document.getElementById(id);
-let allRows = [], view = [], spots = [], spotMap = new Map();
-let map, spotLayer, currentBase = 'road', tileWarned = false;
-
-/* ---------------- แผนที่ฐาน ---------------- */
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-const baseLayers = {
-  road: L.layerGroup([
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
-    })
-  ]),
-  sat: L.layerGroup([
-    L.tileLayer(ESRI + '/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 20, maxNativeZoom: 18, zIndex: 1, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
-    })
-  ]),
-  hybrid: L.layerGroup([
-    L.tileLayer(ESRI + '/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 20, maxNativeZoom: 18, zIndex: 1, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
-    }),
-    L.tileLayer(ESRI + '/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 20, maxNativeZoom: 18, zIndex: 2
-    }),
-    L.tileLayer(ESRI + '/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 20, maxNativeZoom: 18, zIndex: 3
-    })
-  ])
-};
-
-function setBase(name) {
-  Object.values(baseLayers).forEach(l => map.removeLayer(l));
-  baseLayers[name].addTo(map);
-  currentBase = name;
-  document.querySelectorAll('#baseSeg button').forEach(b =>
-    b.classList.toggle('on', b.dataset.base === name));
-}
-
-function initMap() {
-  map = L.map('map', { maxZoom: 20, zoomSnap: 0.5 }).setView([13.2, 100.95], 9);
-  Object.values(baseLayers).forEach(g => g.eachLayer(t =>
-    t.on('tileerror', () => {
-      if (tileWarned) return;
-      tileWarned = true;
-      $('mapStatus').textContent = 'โหลดภาพแผนที่ไม่สำเร็จบางส่วน โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ต';
-    })));
-  setBase('road');
-  spotLayer = L.layerGroup().addTo(map);
-  L.control.scale({ imperial: false }).addTo(map);
-}
-
-/* ---------------- ตัวช่วยทั่วไป ---------------- */
-const palette = ['#22d3ee','#fb7185','#a78bfa','#fbbf24','#4ade80','#60a5fa','#f472b6','#fb923c','#2dd4bf','#c084fc'];
-
-function normalize(s) { return String(s ?? '').toLowerCase().replace(/[\s_\-]/g, '').trim(); }
-
-function findColumn(keys, names) {
-  for (const n of names) {
-    const hit = keys.find(k => normalize(k) === normalize(n));
-    if (hit !== undefined) return hit;
-  }
-  for (const n of names) {
-    const hit = keys.find(k => normalize(k).includes(normalize(n)));
-    if (hit !== undefined) return hit;
-  }
-  return '';
-}
-
-function esc(v) {
-  return String(v ?? '').replace(/[&<>"']/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
-
-function colorFor(key) {
-  let h = 0;
-  for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return palette[Math.abs(h) % palette.length];
-}
-
-const hitColor = n => n >= 5 ? '#fb7185' : n >= 2 ? '#fbbf24' : '#2dd4bf';
-const p2 = n => String(n).padStart(2, '0');
-
-function fmtDate(d) { return d ? `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear() + 543}` : '—'; }
-function fmtTime(d) { return d ? `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : '—'; }
-function fmtFull(d) { return d ? `${fmtDate(d)} ${fmtTime(d)}` : '—'; }
-function dayKey(d) { return d ? `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` : ''; }
-function isoLocal(d) { return d ? `${dayKey(d)}` : ''; }
-
-/* ---------------- แปลงค่าพิกัด / วันเวลา ---------------- */
-function toCoord(v) {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
-  const s = String(v ?? '').trim().replace(/,/g, '');
-  const m = s.match(/-?\d+(?:\.\d+)?/);
-  if (!m) return NaN;
-  let n = parseFloat(m[0]);
-  if (/[SW]\s*$/i.test(s) && n > 0) n = -n;
-  return n;
-}
-
-function parseDateParts(v) {
-  if (v instanceof Date && !isNaN(v))
-    return { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate(), H: v.getHours(), M: v.getMinutes(), S: v.getSeconds(), t: true };
-
-  if (typeof v === 'number' && v > 20000 && v < 100000) {
-    const p = XLSX.SSF.parse_date_code(v);
-    if (!p) return null;
-    return { y: p.y, m: p.m, d: p.d, H: p.H, M: p.M, S: Math.floor(p.S), t: v % 1 !== 0 };
-  }
-
-  const s = String(v ?? '').trim();
-  if (!s) return null;
-  const tail = '(?:[ T,]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?';
-  let y, mo, d, H = 0, M = 0, S = 0, t = false, m;
-
-  m = s.match(new RegExp('^(\\d{4})[/.\\-](\\d{1,2})[/.\\-](\\d{1,2})' + tail));
-  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
-  else {
-    m = s.match(new RegExp('^(\\d{1,2})[/.\\-](\\d{1,2})[/.\\-](\\d{4})' + tail));
-    if (!m) return null;
-    d = +m[1]; mo = +m[2]; y = +m[3];
-  }
-  if (m[4] !== undefined) { t = true; H = +m[4]; M = +m[5]; S = +(m[6] || 0); }
-  if (y >= 2400) y -= 543;                      // รองรับปี พ.ศ.
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-  return { y, m: mo, d, H, M, S, t };
-}
-
-function parseTimeParts(v) {
-  if (typeof v === 'number' && v >= 0) {
-    const sec = Math.round((v % 1) * 86400);
-    return { H: Math.floor(sec / 3600) % 24, M: Math.floor((sec % 3600) / 60), S: sec % 60 };
-  }
-  if (v instanceof Date && !isNaN(v)) return { H: v.getHours(), M: v.getMinutes(), S: v.getSeconds() };
-  const m = String(v ?? '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  return m ? { H: +m[1], M: +m[2], S: +(m[3] || 0) } : null;
-}
-
-function buildDate(dv, tv) {
-  const dp = parseDateParts(dv);
-  if (!dp) return null;
-  let { H, M, S } = dp;
-  if (!dp.t) {
-    const tp = parseTimeParts(tv);
-    if (tp) { H = tp.H; M = tp.M; S = tp.S; }
-  }
-  const dt = new Date(dp.y, dp.m - 1, dp.d, H, M, S);
-  return isNaN(dt) ? null : dt;
-}
-
-/* ---------------- นำเข้าไฟล์ ---------------- */
-$('file').addEventListener('change', async e => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  try {
-    $('status').textContent = 'กำลังอ่านไฟล์…';
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, { type: 'array' });
-    const sheet = wb.Sheets[wb.SheetNames[0]];
-    const data = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
-    if (!data.length) throw new Error('ไม่พบข้อมูลในชีตแรก');
-    processRows(data, file.name);
-  } catch (err) {
-    $('status').textContent = 'เกิดข้อผิดพลาด: ' + err.message;
-    alert('อ่านไฟล์ไม่ได้: ' + err.message);
-  }
-  e.target.value = '';
-});
-
-function processRows(data, name) {
-  const keys = Object.keys(data[0] || {});
-  const col = {
-    plate: findColumn(keys, ['ทะเบียนรถ', 'เลขทะเบียน', 'ทะเบียน', 'license plate', 'plate']),
-    prov: findColumn(keys, ['จังหวัด', 'province']),
-    camera: findColumn(keys, ['จุดติดตั้งกล้อง', 'ชื่อจุดติดตั้งกล้อง', 'ชื่อกล้อง', 'จุดติดตั้ง', 'ชื่อจุด', 'camera name', 'camera', 'location']),
-    source: findColumn(keys, ['แหล่งข้อมูล', 'หน่วยงาน', 'source']),
-    date: findColumn(keys, ['วันเวลาที่ตรวจพบ', 'วันเวลาตรวจพบ', 'วันเวลา', 'timestamp', 'datetime', 'วันที่', 'date']),
-    time: findColumn(keys, ['เวลา', 'เวลาที่ตรวจพบ', 'time']),
-    lat: findColumn(keys, ['ละติจูด', 'latitude', 'lat']),
-    lon: findColumn(keys, ['ลองจิจูด', 'longitude', 'long', 'lon'])
-  };
-  if (col.time && col.time === col.date) col.time = '';
-
-  if (!col.plate || !col.lat || !col.lon) {
-    alert('ไม่พบคอลัมน์ทะเบียน หรือ ละติจูด/ลองจิจูด\nหัวตารางที่อ่านได้:\n' + keys.join(', '));
-    return;
-  }
-
-  const seen = new Set();
-  let swapped = 0;
-
-  allRows = data.map((r, i) => {
-    let lat = toCoord(r[col.lat]), lon = toCoord(r[col.lon]);
-    if (Math.abs(lat) > 90 && Math.abs(lon) <= 90) { [lat, lon] = [lon, lat]; swapped++; }  // สลับ lat/long ที่ใส่กลับกัน
-    const valid = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
-
-    const full = String((col.camera && r[col.camera]) || 'ไม่ระบุชื่อจุด').trim();
-    const cut = full.lastIndexOf(',');
-    const camName = cut > 0 ? full.slice(0, cut).trim() : full;
-    const agency = String((col.source && r[col.source]) || (cut > 0 ? full.slice(cut + 1) : '')).trim();
-
-    const date = buildDate(col.date ? r[col.date] : '', col.time ? r[col.time] : '');
-    const plate = String(r[col.plate] ?? '').trim() || 'ไม่ระบุทะเบียน';
-
-    const dupKey = [plate, full, date ? date.getTime() : String(r[col.date]) + String(r[col.time]), lat, lon].join('|');
-    const isDup = seen.has(dupKey);
-    seen.add(dupKey);
-
-    return {
-      id: i + 1, plate, province: String((col.prov && r[col.prov]) || '').trim(),
-      camera: camName, cameraFull: full, agency, date, lat, lon, valid, isDup,
-      key: valid ? `${lat}|${lon}` : ''
-    };
-  });
-
-  const plates = [...new Set(allRows.map(r => r.plate))].sort();
-  $('plate').innerHTML = '<option value="">ทุกทะเบียน</option>' +
-    plates.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
-
-  const nValid = allRows.filter(r => r.valid).length;
-  const nTime = allRows.filter(r => r.date).length;
-  const nDup = allRows.filter(r => r.isDup).length;
-  $('status').textContent =
-    `${name} — ${allRows.length} แถว | พิกัดถูกต้อง ${nValid} | อ่านวันเวลาได้ ${nTime} | ซ้ำ ${nDup}` +
-    (swapped ? ` | สลับ lat/long ให้อัตโนมัติ ${swapped} แถว` : '');
-  applyFilters(true);
-}
-
-/* ---------------- กรองข้อมูล ---------------- */
-function applyFilters(fit = true) {
-  const plate = $('plate').value;
-  const cam = $('camera').value.trim().toLowerCase();
-  const start = $('start').value, end = $('end').value;
-  const dedupe = $('dedupe').checked;
-
-  view = allRows.filter(r =>
-    (!plate || r.plate === plate) &&
-    (!cam || r.cameraFull.toLowerCase().includes(cam)) &&
-    (!start || (r.date && dayKey(r.date) >= start)) &&
-    (!end || (r.date && dayKey(r.date) <= end)) &&
-    (!dedupe || !r.isDup)
-  );
-  renderAll(fit);
-}
-
-/* ---------------- สรุปเป็นจุด (รวมตามพิกัดจริง ไม่ปัดเศษ) ---------------- */
-function buildSpots(rows) {
-  const g = new Map();
-  for (const r of rows) {
-    if (!r.valid) continue;
-    if (!g.has(r.key)) g.set(r.key, { key: r.key, lat: r.lat, lon: r.lon, rows: [], cams: new Map(), plates: new Set(), latest: null, marker: null });
-    const s = g.get(r.key);
-    s.rows.push(r);
-    s.plates.add(r.plate);
-    if (r.date && (!s.latest || r.date > s.latest)) s.latest = r.date;
-    if (!s.cams.has(r.camera)) s.cams.set(r.camera, { count: 0, agency: r.agency });
-    s.cams.get(r.camera).count++;
-  }
-  const list = [...g.values()];
-  for (const s of list) {
-    s.rows.sort((a, b) => (b.date || 0) - (a.date || 0));
-    s.hits = s.rows.length;
-    const top = [...s.cams.entries()].sort((a, b) => b[1].count - a[1].count);
-    s.title = top[0][0] + (top.length > 1 ? ` (+${top.length - 1} กล้อง)` : '');
-  }
-  return list.sort((a, b) => b.hits - a.hits || (b.latest || 0) - (a.latest || 0));
-}
-
-/* ---------------- วาดผลลัพธ์ ---------------- */
-function renderAll(fit = true) {
-  spots = buildSpots(view);
-  spotMap = new Map(spots.map(s => [s.key, s]));
-  const dates = view.map(r => r.date).filter(Boolean).sort((a, b) => b - a);
-
-  $('kRows').textContent = view.length.toLocaleString();
-  $('kSpots').textContent = spots.length.toLocaleString();
-  $('kPlates').textContent = new Set(view.map(r => r.plate)).size.toLocaleString();
-  $('kLatest').innerHTML = dates.length ? `${fmtDate(dates[0])}<br>${fmtTime(dates[0])}` : '—';
-
-  renderMap(fit);
-  renderHotspots();
-  renderRows();
-}
-
-function pinIcon(n, color) {
-  const label = n > 99 ? '99+' : n;
-  return L.divIcon({
-    className: 'pin', iconSize: [36, 46],
-    iconAnchor: [18, 45],            // ปลายหมุดอยู่ที่ตำแหน่ง lat/long จริงพอดี
-    popupAnchor: [0, -42], tooltipAnchor: [0, -40],
-    html: `<svg viewBox="0 0 36 46" width="36" height="46" aria-hidden="true">
-      <path d="M18 45C18 45 3 28.5 3 17.5a15 15 0 0 1 30 0C33 28.5 18 45 18 45z" fill="${color}" stroke="#fff" stroke-width="2.2"/>
-      <circle cx="18" cy="17.5" r="10" fill="rgba(6,12,24,.9)"/>
-      <text x="18" y="21.8" text-anchor="middle" font-size="${String(label).length > 2 ? 10 : 12.5}" font-weight="700" fill="#fff" font-family="Arial,sans-serif">${label}</text>
-    </svg>`
-  });
-}
-
-function popupHtml(s) {
-  const color = hitColor(s.hits);
-  const multiPlate = s.plates.size > 1;
-  const cams = [...s.cams.entries()].sort((a, b) => b[1].count - a[1].count);
-
-  const camRows = cams.map(([name, c]) =>
-    `<div class="pp-cam"><span>${esc(name)}${c.agency ? `<small>${esc(c.agency)}</small>` : ''}</span><strong>${c.count} ครั้ง</strong></div>`
-  ).join('');
-
-  const logRows = s.rows.map(r =>
-    `<tr><td>${fmtDate(r.date)}</td><td>${fmtTime(r.date)}</td><td class="cam" title="${esc(r.camera)}">${esc(r.camera)}</td>${multiPlate ? `<td>${esc(r.plate)}</td>` : ''}</tr>`
-  ).join('');
-
-  return `<div class="pp">
-    <div class="pp-head">
-      <div class="pp-badge" style="background:${color}"><em>${s.hits}</em><small>ครั้ง</small></div>
-      <div><b>${esc(s.title)}</b><small>${s.lat}, ${s.lon}</small></div>
-    </div>
-    <div class="pp-sec">กล้องที่จุดนี้ (${cams.length})</div>
-    ${camRows}
-    <div class="pp-sec">ประวัติการผ่าน — ${s.hits} ครั้ง${s.plates.size ? ` · ${s.plates.size} ทะเบียน` : ''}</div>
-    <div class="pp-scroll"><table>
-      <thead><tr><th>วันที่ (พ.ศ.)</th><th>เวลา</th><th>กล้อง</th>${multiPlate ? '<th>ทะเบียน</th>' : ''}</tr></thead>
-      <tbody>${logRows}</tbody>
-    </table></div>
-  </div>`;
-}
-
-function renderMap(fit) {
-  spotLayer.clearLayers();
-
-  for (const s of spots) {
-    const color = hitColor(s.hits);
-    // จุดวงกลมเล็กที่พิกัดจริง เพื่อตรวจสอบตำแหน่ง
-    L.circleMarker([s.lat, s.lon], { radius: 3, color: '#fff', weight: 1.5, fillColor: '#0a1426', fillOpacity: 1, interactive: false }).addTo(spotLayer);
-
-    const m = L.marker([s.lat, s.lon], { icon: pinIcon(s.hits, color), zIndexOffset: 1000 + s.hits });
-    m.bindPopup(() => popupHtml(s), { maxWidth: 400, minWidth: 310, autoPanPadding: [30, 30] });
-    m.bindTooltip(`${esc(s.title)} — ${s.hits} ครั้ง`, { direction: 'top' });
-    m.addTo(spotLayer);
-    s.marker = m;
-  }
-
-  const nValid = view.filter(r => r.valid).length;
-  const bad = view.length - nValid;
-  $('mapStatus').textContent =
-    `แสดง ${spots.length} จุดตรวจจับ จาก ${nValid} รายการ` + (bad ? ` | ไม่มีพิกัดที่ใช้ได้ ${bad} รายการ` : '') +
-    ' | ปลายหมุดตรงกับพิกัดละติจูด/ลองจิจูดในไฟล์';
-
-  if (fit) fitAll();
-}
-
-function fitAll() {
-  if (!spots.length) return;
-  const b = L.latLngBounds(spots.map(s => [s.lat, s.lon]));
-  map.fitBounds(b, { padding: [60, 60], maxZoom: 16 });
-}
-
-/* ---------------- รายการด้านข้าง / ตาราง ---------------- */
-function focusSpot(key) {
-  const s = spotMap.get(key);
-  if (!s) return;
-  if (window.innerWidth <= 1000) $('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  map.flyTo([s.lat, s.lon], Math.max(map.getZoom(), 17), { duration: .8 });
-  setTimeout(() => s.marker && s.marker.openPopup(), 900);
-}
-
-function renderHotspots() {
-  const max = spots.length ? spots[0].hits : 1;
-  $('hotspots').innerHTML = spots.length ? spots.map(s => {
-    const c = hitColor(s.hits);
-    return `<button class="hs" data-key="${esc(s.key)}">
-      <span class="hs-n" style="background:${c}">${s.hits}</span>
-      <span class="hs-b"><b>${esc(s.title)}</b>
-        <small>ล่าสุด ${fmtFull(s.latest)}</small>
-        <i style="width:${Math.max(6, s.hits / max * 100)}%;background:${c}"></i></span>
-    </button>`;
-  }).join('') : '<p class="muted">ไม่มีข้อมูลพิกัดที่ใช้ได้</p>';
-}
-
-function renderRows() {
-  const rows = [...view].sort((a, b) => (b.date || 0) - (a.date || 0));
-  $('tableStatus').textContent = `พบ ${rows.length.toLocaleString()} รายการ — คลิกแถวเพื่อซูมไปยังหมุด`;
-  const html = rows.slice(0, 3000).map(r => {
-    const hits = r.valid && spotMap.get(r.key) ? spotMap.get(r.key).hits : 0;
-    return `<tr data-key="${esc(r.key)}">
-      <td>${esc(r.plate)}</td>
-      <td class="cam" title="${esc(r.cameraFull)}">${esc(r.camera)}</td>
-      <td>${fmtDate(r.date)}</td><td>${fmtTime(r.date)}</td>
-      <td>${r.valid ? r.lat : '—'}</td><td>${r.valid ? r.lon : '—'}</td>
-      <td>${hits ? `<span class="tag" style="background:${hitColor(hits)}">${hits}</span>` : '—'}</td>
-    </tr>`;
-  }).join('');
-  $('rows').innerHTML = html || '<tr><td colspan="7">ไม่พบข้อมูล</td></tr>';
-  if (rows.length > 3000)
-    $('rows').insertAdjacentHTML('beforeend', `<tr><td colspan="7">แสดง 3,000 รายการแรกจาก ${rows.length.toLocaleString()} รายการ — ส่งออก CSV เพื่อดูทั้งหมด</td></tr>`);
-}
-
-/* ---------------- Events ---------------- */
-$('hotspots').addEventListener('click', e => {
-  const b = e.target.closest('.hs');
-  if (b) focusSpot(b.dataset.key);
-});
-$('rows').addEventListener('click', e => {
-  const tr = e.target.closest('tr[data-key]');
-  if (tr && tr.dataset.key) focusSpot(tr.dataset.key);
-});
-$('baseSeg').addEventListener('click', e => {
-  const b = e.target.closest('button[data-base]');
-  if (b) setBase(b.dataset.base);
-});
-
-['plate', 'start', 'end', 'dedupe'].forEach(id => $(id).addEventListener('change', () => applyFilters(true)));
-$('camera').addEventListener('input', () => applyFilters(true));
-$('fit').addEventListener('click', fitAll);
-
-$('clear').addEventListener('click', () => {
-  $('plate').value = ''; $('camera').value = ''; $('start').value = ''; $('end').value = '';
-  applyFilters(true);
-});
-
-$('export').addEventListener('click', () => {
-  if (!view.length) { alert('ไม่มีข้อมูลให้ส่งออก'); return; }
-  const head = ['ทะเบียนรถ', 'จังหวัด', 'จุดติดตั้งกล้อง', 'แหล่งข้อมูล', 'วันที่', 'เวลา', 'ละติจูด', 'ลองจิจูด', 'ผ่านจุดนี้รวม(ครั้ง)'];
-  const body = view.map(r => [
-    r.plate, r.province, r.camera, r.agency, isoLocal(r.date), fmtTime(r.date),
-    r.valid ? r.lat : '', r.valid ? r.lon : '', r.valid && spotMap.get(r.key) ? spotMap.get(r.key).hits : ''
-  ]);
-  const csv = '\uFEFF' + [head, ...body].map(row =>
-    row.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = 'vehicle_passage_analysis.csv'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
-
-/* ---------------- เริ่มต้น ---------------- */
-initMap();
-if (EMBEDDED.length) processRows(EMBEDDED, EMBEDDED_NAME);
-else $('status').textContent = 'กรุณานำเข้าไฟล์ Excel หรือ CSV';
-window.addEventListener('load', () => map.invalidateSize());
-</script>
-
-<!-- =====================================================================
-     โมดูลใหม่: Vehicle Route Timeline
-     แยกเป็นสคริปต์อิสระ อ่านข้อมูลจาก allRows (อ่านอย่างเดียว) และใช้ map เดิม
-     ไม่แก้ไข/เรียกใช้ฟังก์ชันกรอง นำเข้า ส่งออก หรือวาดหมุดเดิม
-     ===================================================================== -->
+<!-- ===================== [C] SCRIPT (แทน script โมดูล Route เดิมทั้งก้อน) ===================== -->
 <script>
 (function () {
   'use strict';
   const $q = id => document.getElementById(id);
-  const RT_COLOR = '#d946ef';
-  const RT_LINE = '#e879f9';
+  /* Routing Engine: OSRM demo (ทดสอบ/ใช้งานเบา) — ใช้งานจริงจำนวนมากควรตั้ง OSRM server เอง แล้วเปลี่ยน URL นี้ */
+  const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+  const DAYCOL = ['#e879f9','#38bdf8','#fbbf24','#4ade80','#fb923c','#f472b6','#a78bfa','#2dd4bf'];
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-  let enabled = false;
-  let route = null;                 // { plate, pts:[{n,row}] }
-  let layer = null;                 // layerGroup ของเส้นทาง
-  let arrowLayer = null;
-  let markers = [];
-  let highlighted = null;
+  let route = null, runId = 0, vehicle = null, hl = null, vdays = [];
+  let playing = false, raf = 0, lastTs = 0, vt = 0, total = 1;
+  const cache = new Map();
 
-  function ensurePane() {
-    if (!map.getPane('rtPane')) {
-      const p = map.createPane('rtPane');
-      p.style.zIndex = 650;
-    }
-  }
-
-  function showMsg(text, type) {
+  function ensurePane() { if (!map.getPane('rtPane')) map.createPane('rtPane').style.zIndex = 650; }
+  function showMsg(t, type) {
     const el = $q('rtMsg');
-    if (!text) { el.className = 'rt-msg'; el.innerHTML = ''; return; }
-    el.className = 'rt-msg on ' + (type || 'ok');
-    el.innerHTML = text;
+    if (!t) { el.className = 'rt-msg'; el.innerHTML = ''; return; }
+    el.className = 'rt-msg on ' + (type || 'ok'); el.innerHTML = t;
   }
 
-  /* ----- รายชื่อทะเบียน: อ่านจาก allRows ----- */
+  /* ---------- รายชื่อทะเบียน (อ่านจาก allRows) ---------- */
   function refreshPlates() {
-    const sel = $q('rtPlate');
-    const keep = sel.value;
+    const sel = $q('rtPlate'), keep = sel.value;
     const plates = [...new Set((typeof allRows !== 'undefined' ? allRows : []).map(r => r.plate))].sort();
-    sel.innerHTML = '<option value="">— เลือกทะเบียนรถ —</option>' +
-      plates.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    sel.innerHTML = '<option value="">— เลือกทะเบียนรถ —</option>' + plates.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
     if (plates.includes(keep)) sel.value = keep;
   }
+  new MutationObserver(() => { refreshPlates(); if (route) clearRoute(true); }).observe($q('plate'), { childList: true });
 
-  // ตรวจจับเมื่อระบบเดิมนำเข้าไฟล์ใหม่ (รายการทะเบียนเดิมถูกสร้างใหม่) โดยไม่แก้ฟังก์ชันเดิม
-  new MutationObserver(() => {
-    refreshPlates();
-    if (route) clearRoute(true);       // ข้อมูลเปลี่ยน → ล้างเส้นทางเก่า
-  }).observe($q('plate'), { childList: true });
-
-  /* ----- เปิด/ปิดฟังก์ชัน ----- */
   $q('rtToggle').addEventListener('change', e => {
-    enabled = e.target.checked;
-    $q('rtPanel').classList.toggle('on', enabled);
-    $q('rtHint').textContent = enabled
-      ? 'เปิดใช้งานแล้ว — เลือกทะเบียนรถและช่วงวันที่ แล้วกด "วิเคราะห์เส้นทาง"'
-      : 'ปิดอยู่ — ระบบทำงานตามปกติ';
-    if (enabled) refreshPlates();
-    else { clearRoute(true); showMsg(''); }
+    $q('rtPanel').classList.toggle('on', e.target.checked);
+    $q('rtHint').textContent = e.target.checked
+      ? 'เปิดใช้งานแล้ว — เลือกทะเบียนรถและช่วงวันที่ แล้วกด "วิเคราะห์เส้นทาง"' : 'ปิดอยู่ — ระบบทำงานตามปกติ';
+    if (e.target.checked) refreshPlates(); else { clearRoute(true); showMsg(''); }
   });
 
-  /* ----- วิเคราะห์ ----- */
-  function analyze() {
+  /* ---------- Routing (OSRM) ต่อ 1 ช่วง ---------- */
+  function fetchLeg(a, b) {
+    const k = `${a.lon},${a.lat};${b.lon},${b.lat}`;
+    if (cache.has(k)) return cache.get(k);
+    const p = (async () => {
+      for (let t = 0; t < 2; t++) {
+        try {
+          const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+          const r = await fetch(OSRM + k + '?overview=full&geometries=geojson', { signal: ac.signal });
+          clearTimeout(to);
+          if (r.status === 429) { await sleep(1500); continue; }
+          if (!r.ok) return { ok: false, reason: 'HTTP ' + r.status };
+          const j = await r.json();
+          if (j.code !== 'Ok' || !j.routes || !j.routes.length) return { ok: false, reason: j.code || 'NoRoute' };
+          const rt = j.routes[0];
+          return { ok: true, geom: rt.geometry.coordinates.map(c => [c[1], c[0]]), dist: rt.distance, dur: rt.duration };
+        } catch (e) { if (t === 1) return { ok: false, reason: 'เชื่อมต่อ Routing Engine ไม่ได้' }; await sleep(600); }
+      }
+      return { ok: false, reason: 'ไม่สำเร็จ' };
+    })();
+    cache.set(k, p); p.then(v => { if (!v.ok) cache.delete(k); });   // ไม่แคชความล้มเหลว
+    return p;
+  }
+
+  /* ---------- วิเคราะห์ ---------- */
+  async function analyze() {
     showMsg('');
     const plate = $q('rtPlate').value;
-    if (!plate) { showMsg('⚠️ กรุณาเลือกทะเบียนรถก่อนเริ่มวิเคราะห์', 'err'); return; }
-    if (!allRows || !allRows.length) { showMsg('⚠️ ยังไม่มีข้อมูล กรุณานำเข้าไฟล์ Excel / CSV ก่อน', 'err'); return; }
-
+    if (!plate) return showMsg('⚠️ กรุณาเลือกทะเบียนรถก่อนเริ่มวิเคราะห์', 'err');
+    if (!allRows || !allRows.length) return showMsg('⚠️ ยังไม่มีข้อมูล กรุณานำเข้าไฟล์ Excel / CSV ก่อน', 'err');
     const s = $q('rtStart').value, e = $q('rtEnd').value;
-    if (s && e && s > e) { showMsg('⚠️ วันที่เริ่มต้นต้องไม่หลังวันที่สิ้นสุด', 'err'); return; }
+    if (s && e && s > e) return showMsg('⚠️ วันที่เริ่มต้นต้องไม่หลังวันที่สิ้นสุด', 'err');
 
-    const mine = allRows.filter(r => r.plate === plate && !r.isDup);
-    let noTime = 0, noCoord = 0;
-    const usable = [];
-    for (const r of mine) {
-      if (!r.date) { noTime++; continue; }                         // วันเวลาไม่สมบูรณ์
+    let noTime = 0, noCoord = 0; const usable = [];
+    for (const r of allRows.filter(r => r.plate === plate && !r.isDup)) {
+      if (!r.date) { noTime++; continue; }
       const k = dayKey(r.date);
-      if ((s && k < s) || (e && k > e)) continue;                  // นอกช่วงวันที่
-      if (!r.valid) { noCoord++; continue; }                       // พิกัดใช้ไม่ได้
+      if ((s && k < s) || (e && k > e)) continue;
+      if (!r.valid) { noCoord++; continue; }
       usable.push(r);
     }
-    usable.sort((a, b) => (a.date - b.date) || (a.id - b.id));
+    usable.sort((a, b) => (a.date - b.date) || (a.id - b.id));     // ทะเบียน → วันที่ → เวลา
     const skipped = noTime + noCoord;
-    const skipTxt = skipped
-      ? `<br>ไม่สามารถใช้สร้างเส้นทางได้ <b>${skipped}</b> รายการ (วันเวลาไม่สมบูรณ์ ${noTime} / พิกัดไม่ถูกต้อง ${noCoord})`
-      : '';
+    const skipTxt = skipped ? `<br>ใช้สร้างเส้นทางไม่ได้ <b>${skipped}</b> รายการ (วันเวลาไม่สมบูรณ์ ${noTime} / พิกัดไม่ถูกต้อง ${noCoord})` : '';
 
     clearRoute(true);
-    if (!usable.length) {
-      showMsg(`ไม่พบข้อมูลที่ใช้สร้างเส้นทางของทะเบียน <b>${esc(plate)}</b> ในช่วงวันที่ที่เลือก` + skipTxt, 'err');
-      return;
-    }
+    if (!usable.length) return showMsg(`ไม่พบข้อมูลที่ใช้สร้างเส้นทางของ <b>${esc(plate)}</b>` + skipTxt, 'err');
+    const run = ++runId;
 
-    route = { plate, pts: usable.map((r, i) => ({ n: i + 1, row: r })) };
-    draw();
-    renderTable(skipped);
+    // แยกตามวัน — เส้นทางไม่ข้ามวัน
+    const byDay = new Map();
+    usable.forEach(r => { const k = dayKey(r.date); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(r); });
+    const days = [...byDay.entries()].map(([key, rows], di) => {
+      const pts = rows.map((row, i) => ({ n: i + 1, row, t: row.date.getTime() }));
+      const legs = pts.slice(1).map((p, i) => {
+        const a = pts[i].row, b = p.row;
+        return { i, status: (a.lat === b.lat && a.lon === b.lon) ? 'same' : 'pending' };
+      });
+      return { key, color: DAYCOL[di % DAYCOL.length], pts, legs, layer: null, arrows: null };
+    });
+    route = { plate, days, skipped };
+    ensurePane();
+    days.forEach(drawDay);
+    vehicle = L.marker([days[0].pts[0].row.lat, days[0].pts[0].row.lon],
+      { pane: 'rtPane', interactive: false, zIndexOffset: 5000,
+        icon: L.divIcon({ className: 'rt-pin', iconSize: [30, 30], iconAnchor: [15, 15], html: '<div class="rt-car" style="background:none;border:0;box-shadow:none">🚗</div>' }) });
+    $q('rtDay').innerHTML = '<option value="">ทุกวัน</option>' +
+      days.map(d => `<option value="${d.key}">${fmtDate(new Date(d.key + 'T00:00:00'))}</option>`).join('');
+    $q('rtShow').checked = true;
+    $q('rtCtl').classList.add('on');
+    renderTable();
     $q('rtWrap').classList.add('on');
-    fitRoute();
+    onDay(); applyVis(); fitRoute();
     if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    showMsg(`วิเคราะห์เส้นทางทะเบียน <b>${esc(plate)}</b> สำเร็จ — ${usable.length} จุด` +
-      (usable.length < 2 ? ' (มีเพียง 1 จุด จึงไม่มีเส้นเชื่อม)' : '') + skipTxt, skipped ? 'err' : 'ok');
+    // คำนวณเส้นทางทีละช่วง (ขนาน 3)
+    const jobs = []; days.forEach(d => d.legs.forEach(l => jobs.push([d, l])));
+    let idx = 0, done = 0;
+    async function worker() {
+      while (idx < jobs.length) {
+        const [d, l] = jobs[idx++];
+        if (l.status === 'pending') {
+          const r = await fetchLeg(d.pts[l.i].row, d.pts[l.i + 1].row);
+          if (run !== runId) return;
+          Object.assign(l, r.ok ? { status: 'ok', geom: r.geom, dist: r.dist, dur: r.dur } : { status: 'nf', reason: r.reason });
+        }
+        drawLeg(d, l); done++;
+        showMsg(`กำลังคำนวณเส้นทางตามถนนจริง… ${done}/${jobs.length} ช่วง`, 'ok');
+      }
+    }
+    if (!jobs.length) showMsg('');
+    await Promise.all([worker(), worker(), worker()]);
+    if (run !== runId) return;
+    drawArrows(); renderLegs(); updatePlayback();
+    const nf = jobs.filter(j => j[1].status === 'nf').length;
+    showMsg(`วิเคราะห์ <b>${esc(plate)}</b> — ${usable.length} จุด / ${days.length} วัน / ${jobs.length} ช่วง` +
+      (nf ? `<br><b>ROUTE NOT FOUND ${nf} ช่วง</b> (ไม่ลากเส้นตรงแทน — ดูรายการใต้แผงควบคุม)` : '<br>คำนวณครบทุกช่วง') + skipTxt, (nf || skipped) ? 'err' : 'ok');
   }
 
-  /* ----- วาดบนแผนที่ ----- */
-  function mkPin(n) {
+  /* ---------- วาด ---------- */
+  function mkPin(p, d, lab) {
     return L.divIcon({
-      className: 'rt-pin' + (n > 99 ? ' big' : ''), iconSize: [34, 34], iconAnchor: [17, 17],
-      popupAnchor: [0, -18], tooltipAnchor: [0, -18],
-      html: `<div>${n}</div>`
+      className: 'rt-pin' + (p.n > 99 ? ' big' : ''), iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18], tooltipAnchor: [0, -18],
+      html: `<div style="background:${d.color}">${p.n}</div>${lab ? `<em class="rt-lb ${lab}">${lab}</em>` : ''}`
     });
   }
-
-  function ppHtml(p) {
+  function ppHtml(p, d) {
     const r = p.row;
-    return `<div class="rt-pp">
-      <b>ลำดับที่ ${p.n} — ${esc(r.camera)}</b>
-      <div class="row"><span>ลำดับการผ่าน</span><strong>${p.n} / ${route.pts.length}</strong></div>
+    return `<div class="rt-pp"><b>ลำดับที่ ${p.n} — ${esc(r.camera)}</b>
+      <div class="row"><span>ลำดับ (ของวัน)</span><strong>${p.n} / ${d.pts.length}</strong></div>
       <div class="row"><span>ทะเบียนรถ</span><strong>${esc(r.plate)}</strong></div>
-      <div class="row"><span>จุดติดตั้งกล้อง</span><strong>${esc(r.camera)}</strong></div>
-      <div class="row"><span>วัน/เดือน/ปี (พ.ศ.)</span><strong>${fmtDate(r.date)}</strong></div>
+      <div class="row"><span>ชื่อกล้อง</span><strong>${esc(r.camera)}</strong></div>
+      <div class="row"><span>วันที่ (พ.ศ.)</span><strong>${fmtDate(r.date)}</strong></div>
       <div class="row"><span>เวลา</span><strong>${fmtTime(r.date)} น.</strong></div>
-      <div class="row"><span>Latitude</span><strong>${r.lat}</strong></div>
-      <div class="row"><span>Longitude</span><strong>${r.lon}</strong></div>
-    </div>`;
+      <div class="row"><span>Lat / Lon (ต้นฉบับ)</span><strong>${r.lat}, ${r.lon}</strong></div></div>`;
   }
-
-  function draw() {
-    ensurePane();
-    layer = L.layerGroup().addTo(map);
-    arrowLayer = L.layerGroup().addTo(map);
-    markers = [];
-    const ll = route.pts.map(p => [p.row.lat, p.row.lon]);
-
-    if (ll.length > 1) {
-      L.polyline(ll, { pane: 'rtPane', color: '#10061a', weight: 8, opacity: .55, interactive: false }).addTo(layer);
-      L.polyline(ll, { pane: 'rtPane', color: RT_LINE, weight: 4, opacity: .95, interactive: false }).addTo(layer);
-    }
-    route.pts.forEach(p => {
-      const m = L.marker([p.row.lat, p.row.lon], { icon: mkPin(p.n), pane: 'rtPane', zIndexOffset: p.n });
-      m.bindPopup(() => ppHtml(p), { maxWidth: 340, minWidth: 260, autoPanPadding: [30, 30] });
+  function drawDay(d) {
+    d.layer = L.layerGroup(); d.arrows = L.layerGroup();
+    d.pts.forEach((p, i) => {
+      const lab = i === 0 ? 'START' : (i === d.pts.length - 1 ? 'END' : '');
+      const m = L.marker([p.row.lat, p.row.lon], { icon: mkPin(p, d, lab), pane: 'rtPane', zIndexOffset: 100 + p.n });
+      m.bindPopup(() => ppHtml(p, d), { maxWidth: 340, minWidth: 260, autoPanPadding: [30, 30] });
       m.bindTooltip(`${p.n}. ${esc(p.row.camera)} — ${fmtTime(p.row.date)}`, { direction: 'top' });
-      m.addTo(layer);
-      markers.push(m);
+      m.addTo(d.layer); p.marker = m;
     });
-    drawArrows();
-    map.on('zoomend', drawArrows);
   }
-
-  // ลูกศรกลางแต่ละช่วง ชี้จากจุด n → n+1 (คำนวณมุมตามหน้าจอ จึงคำนวณใหม่เมื่อซูม)
-  function drawArrows() {
-    if (!route || !arrowLayer) return;
-    arrowLayer.clearLayers();
-    for (let i = 0; i < route.pts.length - 1; i++) {
-      const a = route.pts[i].row, b = route.pts[i + 1].row;
-      if (a.lat === b.lat && a.lon === b.lon) continue;
-      const pa = map.latLngToContainerPoint([a.lat, a.lon]);
-      const pb = map.latLngToContainerPoint([b.lat, b.lon]);
-      if (Math.hypot(pb.x - pa.x, pb.y - pa.y) < 44) continue;     // ใกล้กันเกินไปไม่วาดลูกศร
-      const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
-      L.marker([(a.lat + b.lat) / 2, (a.lon + b.lon) / 2], {
-        pane: 'rtPane', interactive: false, keyboard: false,
-        icon: L.divIcon({
-          className: 'rt-arrow', iconSize: [22, 22], iconAnchor: [11, 11],
-          html: `<svg width="22" height="22" viewBox="0 0 22 22" style="transform:rotate(${ang}deg)" aria-hidden="true">
-            <path d="M3 4 L19 11 L3 18 L7 11 Z" fill="#fff" stroke="#a21caf" stroke-width="1.6" stroke-linejoin="round"/></svg>`
-        })
-      }).addTo(arrowLayer);
+  function drawLeg(d, l) {
+    const a = d.pts[l.i], b = d.pts[l.i + 1];
+    if (l.status === 'ok') {
+      const o = { pane: 'rtPane' };
+      L.polyline(l.geom, { ...o, color: '#10061a', weight: 8, opacity: .55, interactive: false }).addTo(d.layer);
+      L.polyline(l.geom, { ...o, color: d.color, weight: 4, opacity: .95 })
+        .bindPopup(`<div class="rt-pp"><b>ช่วง ${a.n} → ${b.n}</b>
+          <div class="row"><span>จาก</span><strong>${esc(a.row.camera)}</strong></div>
+          <div class="row"><span>ถึง</span><strong>${esc(b.row.camera)}</strong></div>
+          <div class="row"><span>ระยะทางตามถนน (คำนวณ)</span><strong>${(l.dist / 1000).toFixed(2)} กม.</strong></div>
+          <div class="row"><span>เวลาเดินทางโดยประมาณ (OSRM)</span><strong>${Math.round(l.dur / 60)} นาที</strong></div>
+          <div class="row"><span>เวลาตรวจพบจริง</span><strong>${Math.round((b.t - a.t) / 60000)} นาที</strong></div>
+          <p class="muted" style="margin:6px 0 0">เส้นทางที่ระบบคำนวณ ไม่ใช่ GPS จริง</p></div>`).addTo(d.layer);
+    } else if (l.status === 'nf') {
+      L.marker([(a.row.lat + b.row.lat) / 2, (a.row.lon + b.row.lon) / 2], {
+        pane: 'rtPane', interactive: false,
+        icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="rt-nf">ROUTE NOT FOUND ${a.n}→${b.n}</span>` })
+      }).addTo(d.layer);
     }
   }
-
-  function fitRoute() {
-    if (!route || !route.pts.length) return;
-    const b = L.latLngBounds(route.pts.map(p => [p.row.lat, p.row.lon]));
-    if (route.pts.length === 1 || !b.isValid() || b.getNorthEast().equals(b.getSouthWest()))
-      map.setView(b.getCenter(), 16);
-    else map.fitBounds(b, { padding: [70, 70], maxZoom: 17 });
+  function along(l, f) {
+    if (!l.cum) {
+      const g = l.geom; l.cum = [0];
+      for (let i = 1; i < g.length; i++)
+        l.cum.push(l.cum[i - 1] + Math.hypot((g[i][0] - g[i - 1][0]) * 111320, (g[i][1] - g[i - 1][1]) * 111320 * Math.cos(g[i][0] * Math.PI / 180)));
+    }
+    const c = l.cum, L0 = c[c.length - 1];
+    if (!L0 || l.geom.length < 2) return l.geom[0];
+    const dd = f * L0; let i = 1;
+    while (i < c.length - 1 && c[i] < dd) i++;
+    const s = Math.min(1, Math.max(0, (dd - c[i - 1]) / ((c[i] - c[i - 1]) || 1)));
+    return [l.geom[i - 1][0] + (l.geom[i][0] - l.geom[i - 1][0]) * s, l.geom[i - 1][1] + (l.geom[i][1] - l.geom[i - 1][1]) * s];
   }
-
-  /* ----- ตาราง ----- */
-  function renderTable(skipped) {
-    const html = route.pts.map(p => `<tr data-n="${p.n}">
-      <td><span class="rt-num">${p.n}</span></td>
-      <td>${esc(p.row.plate)}</td>
-      <td class="cam" title="${esc(p.row.cameraFull)}">${esc(p.row.camera)}</td>
-      <td>${fmtDate(p.row.date)}</td><td>${fmtTime(p.row.date)}</td>
-      <td>${p.row.lat}</td><td>${p.row.lon}</td></tr>`).join('');
-    $q('rtRows').innerHTML = html;
-    $q('rtTableStatus').textContent =
-      `ทะเบียน ${route.plate} — ${route.pts.length} จุด เรียงจากเก่าไปใหม่` +
-      (skipped ? ` | ไม่สามารถใช้ ${skipped} รายการ` : '') + ' | คลิกแถวเพื่อซูมไปยังตำแหน่งกล้อง';
+  function drawArrows() {
+    if (!route) return;
+    route.days.forEach(d => {
+      d.arrows.clearLayers();
+      d.legs.forEach(l => {
+        if (l.status !== 'ok') return;
+        const p1 = map.latLngToContainerPoint(along(l, .47)), p2 = map.latLngToContainerPoint(along(l, .53));
+        if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 2) return;
+        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        L.marker(along(l, .5), { pane: 'rtPane', interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'rt-arrow', iconSize: [22, 22], iconAnchor: [11, 11],
+            html: `<svg width="22" height="22" viewBox="0 0 22 22" style="transform:rotate(${ang}deg)"><path d="M3 4 L19 11 L3 18 L7 11 Z" fill="#fff" stroke="#a21caf" stroke-width="1.6" stroke-linejoin="round"/></svg>` })
+        }).addTo(d.arrows);
+      });
+    });
   }
+  map.on('zoomend', drawArrows);
 
+  /* ---------- เปิด/ปิด + เลือกวัน ---------- */
+  function applyVis() {
+    if (!route) return;
+    const show = $q('rtShow').checked, sel = $q('rtDay').value;
+    route.days.forEach(d => {
+      const on = show && (!sel || sel === d.key);
+      [d.layer, d.arrows].forEach(g => on ? (map.hasLayer(g) || g.addTo(map)) : map.removeLayer(g));
+    });
+    if (vehicle) show ? (map.hasLayer(vehicle) || vehicle.addTo(map)) : map.removeLayer(vehicle);
+  }
+  function onDay() {
+    const sel = $q('rtDay').value;
+    vdays = route.days.filter(d => !sel || d.key === sel);
+    let off = 0;
+    vdays.forEach(d => { d.t0 = d.pts[0].t; d.span = Math.max(d.pts[d.pts.length - 1].t - d.t0, 60000); d.off = off; off += d.span; });
+    total = off || 1; vt = 0; setPlay(false); updatePlayback();
+  }
+  $q('rtShow').addEventListener('change', applyVis);
+  $q('rtDay').addEventListener('change', () => { onDay(); applyVis(); fitRoute(); });
+
+  /* ---------- Timeline / Playback ---------- */
+  function updatePlayback() {
+    if (!route || !vdays.length) return;
+    let d = vdays.find(x => vt <= x.off + x.span) || vdays[vdays.length - 1];
+    const t = Math.min(d.t0 + (vt - d.off), d.pts[d.pts.length - 1].t);
+    let i = 0; while (i < d.pts.length - 1 && d.pts[i + 1].t <= t) i++;
+    let pos = [d.pts[i].row.lat, d.pts[i].row.lon], note = '';
+    if (i < d.pts.length - 1) {
+      const l = d.legs[i], a = d.pts[i], b = d.pts[i + 1], f = (t - a.t) / ((b.t - a.t) || 1);
+      if (l.status === 'ok') pos = along(l, f);
+      else if (l.status === 'nf') note = '⚠ ROUTE NOT FOUND ช่วงนี้ — รถค้างที่กล้องก่อนหน้า';
+    }
+    if (vehicle) vehicle.setLatLng(pos);
+    const next = d.pts.find(p => p.t > t);
+    route.days.forEach(dd => dd.pts.forEach(p => {
+      const el = p.marker.getElement && p.marker.getElement(); if (!el) return;
+      const idx = route.days.indexOf(dd), cur = route.days.indexOf(d);
+      const passed = idx < cur || (dd === d && p.t <= t), isNext = dd === d && p === next;
+      el.classList.toggle('rt-pass', passed); el.classList.toggle('rt-next', isNext); el.classList.toggle('rt-fut', !passed && !isNext);
+    }));
+    const last = d.pts.filter(p => p.t <= t).pop();
+    $q('rtNow').innerHTML = `<b>${fmtFull(new Date(t))}</b>` +
+      `<small>ผ่านแล้ว: ${last ? `${last.n}. ${esc(last.row.camera)} (${fmtTime(last.row.date)})` : '—'}</small>` +
+      `<small>กล้องถัดไป: ${next ? `${next.n}. ${esc(next.row.camera)} (${fmtTime(next.row.date)})` : 'ถึงจุดสิ้นสุด (END)'}</small>` +
+      (note ? `<small style="color:#fecdd3">${note}</small>` : '');
+    $q('rtSlider').value = Math.round(vt / total * 1000);
+  }
+  function setPlay(on) {
+    playing = on; $q('rtPlay').textContent = on ? '⏸ หยุด' : '▶ เล่น';
+    cancelAnimationFrame(raf);
+    if (on) { lastTs = 0; raf = requestAnimationFrame(tick); }
+  }
+  function tick(ts) {
+    if (!playing) return;
+    if (lastTs) vt += (ts - lastTs) * total / 40000 * (+$q('rtSpeed').value);   // x1 = เล่นครบใน ~40 วินาที
+    lastTs = ts;
+    if (vt >= total) { vt = total; updatePlayback(); return setPlay(false); }
+    updatePlayback(); raf = requestAnimationFrame(tick);
+  }
+  $q('rtPlay').addEventListener('click', () => { if (!route) return; if (vt >= total) vt = 0; setPlay(!playing); });
+  $q('rtSlider').addEventListener('input', e => { vt = +e.target.value / 1000 * total; updatePlayback(); });
+
+  /* ---------- ตาราง / รายการช่วง ---------- */
+  function renderTable() {
+    let flat = 0;
+    $q('rtRows').innerHTML = route.days.map(d =>
+      `<tr><td colspan="7" style="background:#1a2a4a;font-weight:600"><span style="color:${d.color}">●</span> วันที่ ${fmtDate(new Date(d.key + 'T00:00:00'))} — ${d.pts.length} จุด</td></tr>` +
+      d.pts.map(p => `<tr data-d="${route.days.indexOf(d)}" data-n="${p.n}">
+        <td><span class="rt-num" style="background:${d.color}">${p.n}</span></td><td>${esc(p.row.plate)}</td>
+        <td class="cam" title="${esc(p.row.cameraFull)}">${esc(p.row.camera)}</td>
+        <td>${fmtDate(p.row.date)}</td><td>${fmtTime(p.row.date)}</td><td>${p.row.lat}</td><td>${p.row.lon}</td></tr>`).join('')).join('');
+    const n = route.days.reduce((s, d) => s + d.pts.length, 0);
+    $q('rtTableStatus').textContent = `ทะเบียน ${route.plate} — ${n} จุด / ${route.days.length} วัน เรียงตามวันที่และเวลา` +
+      (route.skipped ? ` | ใช้ไม่ได้ ${route.skipped} รายการ` : '') + ' | คลิกแถวเพื่อซูมไปยังกล้อง';
+  }
+  function renderLegs() {
+    const rows = [];
+    route.days.forEach(d => d.legs.forEach(l => {
+      const a = d.pts[l.i], b = d.pts[l.i + 1], h = `${fmtDate(new Date(d.key + 'T00:00:00'))} ช่วง ${a.n}→${b.n}`;
+      if (l.status === 'nf') rows.push(`<div class="bad">❌ ${h}: <b>ROUTE NOT FOUND</b> (${esc(l.reason || '')})<br>${esc(a.row.camera)} → ${esc(b.row.camera)}</div>`);
+      else if (l.status === 'same') rows.push(`<div>➖ ${h}: กล้องพิกัดเดียวกัน (ไม่มีเส้น)</div>`);
+      else rows.push(`<div class="okk">✔ ${h}: ${(l.dist / 1000).toFixed(2)} กม.</div>`);
+    }));
+    $q('rtLegs').innerHTML = rows.join(''); $q('rtLegs').classList.toggle('on', rows.length > 0);
+  }
   $q('rtRows').addEventListener('click', e => {
-    const tr = e.target.closest('tr[data-n]');
-    if (!tr || !route) return;
-    const n = +tr.dataset.n, p = route.pts[n - 1];
-    if (!p) return;
-    if (highlighted) highlighted.classList.remove('rt-hl');
-    tr.classList.add('rt-hl'); highlighted = tr;
+    const tr = e.target.closest('tr[data-n]'); if (!tr || !route) return;
+    const p = route.days[+tr.dataset.d].pts[+tr.dataset.n - 1];
+    if (hl) hl.classList.remove('rt-hl'); tr.classList.add('rt-hl'); hl = tr;
     if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     map.flyTo([p.row.lat, p.row.lon], Math.max(map.getZoom(), 17), { duration: .8 });
-    setTimeout(() => markers[n - 1] && markers[n - 1].openPopup(), 900);
+    setTimeout(() => p.marker.openPopup(), 900);
   });
 
-  /* ----- ล้างเส้นทาง (เฉพาะส่วนของโมดูลนี้) ----- */
+  function fitRoute() {
+    if (!route) return;
+    const sel = $q('rtDay').value;
+    const pts = route.days.filter(d => !sel || d.key === sel).flatMap(d => d.pts.map(p => [p.row.lat, p.row.lon]).concat(d.legs.flatMap(l => l.geom || [])));
+    if (!pts.length) return;
+    const b = L.latLngBounds(pts);
+    if (b.getNorthEast().equals(b.getSouthWest())) map.setView(b.getCenter(), 16); else map.fitBounds(b, { padding: [70, 70], maxZoom: 17 });
+  }
+
+  /* ---------- ล้าง ---------- */
   function clearRoute(silent) {
-    map.off('zoomend', drawArrows);
-    if (layer) { map.removeLayer(layer); layer = null; }
-    if (arrowLayer) { map.removeLayer(arrowLayer); arrowLayer = null; }
-    markers = []; route = null; highlighted = null;
-    $q('rtRows').innerHTML = '';
-    $q('rtTableStatus').textContent = '';
-    $q('rtWrap').classList.remove('on');
+    runId++; setPlay(false);
+    if (route) route.days.forEach(d => { [d.layer, d.arrows].forEach(g => g && map.removeLayer(g)); });
+    if (vehicle) { map.removeLayer(vehicle); vehicle = null; }
+    route = null; vdays = []; hl = null; vt = 0;
+    $q('rtRows').innerHTML = ''; $q('rtTableStatus').textContent = ''; $q('rtWrap').classList.remove('on');
+    $q('rtCtl').classList.remove('on'); $q('rtLegs').classList.remove('on'); $q('rtLegs').innerHTML = ''; $q('rtNow').innerHTML = '';
     if (!silent) showMsg('ล้างเส้นทางแล้ว (ข้อมูลหลักและหมุดกล้องเดิมไม่ถูกเปลี่ยนแปลง)', 'ok');
   }
 
   $q('rtGo').addEventListener('click', analyze);
   $q('rtClear').addEventListener('click', () => clearRoute(false));
   $q('rtFit').addEventListener('click', () => {
-    if (!route) { showMsg('⚠️ ยังไม่มีเส้นทาง กรุณากด "วิเคราะห์เส้นทาง" ก่อน', 'err'); return; }
+    if (!route) return showMsg('⚠️ ยังไม่มีเส้นทาง กรุณากด "วิเคราะห์เส้นทาง" ก่อน', 'err');
     if (window.innerWidth <= 1000) $q('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     fitRoute();
   });
 })();
 </script>
-
-<!-- ปรับ Layout โหมดวิเคราะห์เส้นทาง (แยกจากระบบสร้างเส้นทาง — ไม่แตะตรรกะเดิม) -->
-<script>
-(function(){
-  'use strict';
-  const tg=document.getElementById('rtToggle');
-  const hdr=document.querySelector('header.top');
-  let t1=0,t2=0;
-  function measure(){
-    document.documentElement.style.setProperty('--rt-hdr',(hdr?hdr.offsetHeight:72)+'px');
-  }
-  function resizeMap(){
-    cancelAnimationFrame(t1); clearTimeout(t2);
-    t1=requestAnimationFrame(()=>{ if(typeof map!=='undefined'&&map) map.invalidateSize(); });
-    t2=setTimeout(()=>{ if(typeof map!=='undefined'&&map) map.invalidateSize(); },250);
-  }
-  function apply(){
-    measure();
-    document.body.classList.toggle('rt-mode',tg.checked);
-    resizeMap();
-  }
-  tg.addEventListener('change',apply);
-  // ปุ่มวิเคราะห์ / ล้าง / ดูทั้งหมด: ให้แผนที่ปรับขนาดใหม่หลังตารางเส้นทางเปลี่ยน
-  ['rtGo','rtClear','rtFit'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{
-    if(tg.checked){ document.body.classList.add('rt-mode'); measure(); resizeMap(); }
-  }));
-  window.addEventListener('resize',()=>{ if(tg.checked){ measure(); resizeMap(); } });
-  window.addEventListener('orientationchange',()=>{ if(tg.checked){ measure(); resizeMap(); } });
-})();
-</script>
-</body>
-</html>
