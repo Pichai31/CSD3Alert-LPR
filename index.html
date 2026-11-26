@@ -27,9 +27,20 @@ button{cursor:pointer}
 /* ---------- header ---------- */
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
   padding:14px 20px;background:linear-gradient(180deg,#0f1f3a,#0b1629);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:12px}
-.brand-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;
-  background:linear-gradient(135deg,#0ea5a4,#2563eb)}
+.brand{display:flex;align-items:center;gap:14px}
+.brand-ico{
+  width:72px;height:72px;flex:0 0 72px;border-radius:14px;display:block;
+  padding:0;margin:0;overflow:hidden;border:0;background:transparent;
+  box-shadow:0 4px 16px rgba(45,212,191,.3);
+}
+.brand-ico img{
+  width:100%;height:100%;object-fit:cover;object-position:center;display:block;
+  transform:scale(1.16);
+}
+@media(max-width:600px){
+  .brand{gap:10px}
+  .brand-ico{width:60px;height:60px;flex:0 0 60px;border-radius:12px}
+}
 .brand h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
 .brand p{margin:0;color:var(--muted);font-size:12.5px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -211,7 +222,9 @@ body.rt-mode #mapStatus{flex:0 0 auto}
 <body>
 <header class="top">
   <div class="brand">
-    <div class="brand-ico">🚘</div>
+    <div class="brand-ico">
+      <img src="https://i.postimg.cc/fbttvFxp/2026-11-27-03-38.png" alt="Vehicle Passage Analysis Pro CSD3 Logo">
+    </div>
     <div>
       <h1>Vehicle Passage Analysis Pro CSD3</h1>
       <p>ระบบวิเคราะห์ข้อมูลการเดินทางในเส้นทาง</p>
