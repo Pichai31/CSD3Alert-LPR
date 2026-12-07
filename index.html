@@ -2702,10 +2702,11 @@ window.addEventListener('load', () => map.invalidateSize());
 
     STATE.overlapBaseLayers = {
       road: L.layerGroup([
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        L.tileLayer(ESRI + '/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
           maxZoom: 20,
-          subdomains: 'abcd',
-          attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+          maxNativeZoom: 18,
+          zIndex: 1,
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand)'
         })
       ]),
       sat: L.layerGroup([
