@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vehicle Passage Analysis Pro CSD3</title>
+<title>Vehicle Passage Analysis Pro CSD3 — Multi-Vehicle Investigation Intelligence</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,11 +16,12 @@
 :root{
   --bg:#08101e; --panel:#0e1a2f; --panel2:#132341; --line:#1f3354;
   --text:#e8eef8; --muted:#8fa4c0; --accent:#2dd4bf; --amber:#fbbf24; --red:#fb7185; --blue:#38bdf8;
+  --purple:#c084fc; --orange:#fb923c; --green:#4ade80;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font-family:'Noto Sans Thai',Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5}
-button,input,select{font-family:inherit;font-size:14px}
+button,input,select,textarea{font-family:inherit;font-size:14px}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -47,8 +48,13 @@ button{cursor:pointer}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:9px;border:1px solid transparent;
   background:var(--accent);color:#062a2a;font-weight:600}
 .btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
 .btn.ghost{background:transparent;color:var(--text);border-color:#2b4268}
 .btn.ghost:hover{background:var(--panel2)}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+.btn.danger{background:rgba(251,113,133,.15);color:#fecdd3;border-color:#fb7185}
+.btn.amber{background:var(--amber);color:#1f1300}
+.btn.blue{background:var(--blue);color:#041e2e}
 #file{display:none}
 
 /* ---------- layout ---------- */
@@ -60,15 +66,18 @@ button{cursor:pointer}
 .tablecard{grid-area:table}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .card h2{margin:0 0 10px;font-size:15px;font-weight:600}
+.card h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--accent)}
 .muted{color:var(--muted);font-size:12.5px}
 
 /* ---------- filters ---------- */
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fgrid .full{grid-column:1/-1}
 label.f{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12.5px}
-input[type=text],input[type=date],select{width:100%;padding:9px 10px;background:#0a1426;color:var(--text);
-  border:1px solid #2a4066;border-radius:8px;color-scheme:dark}
-.chk{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{
+  width:100%;padding:9px 10px;background:#0a1426;color:var(--text);
+  border:1px solid #2a4066;border-radius:8px;color-scheme:dark
+}
+.chk{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px;cursor:pointer}
 .chk input{accent-color:var(--accent);width:16px;height:16px}
 
 /* ---------- kpis ---------- */
@@ -153,7 +162,7 @@ footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
 }
 
 /* =====================================================================
-   โมดูลใหม่: Vehicle Route Timeline (แยกจากระบบเดิม — prefix rt-)
+   โมดูลเดิม: Vehicle Route Timeline (แยกจากระบบเดิม — prefix rt-)
    ===================================================================== */
 .rt-card{border-color:#5b3a86;background:linear-gradient(180deg,#14203a,#0e1a2f)}
 .rt-card h2{display:flex;align-items:center;gap:8px}
@@ -188,9 +197,6 @@ footer{text-align:center;padding:22px;color:var(--muted);font-size:12.5px}
 table.main tbody#rtRows tr.rt-hl{background:rgba(217,70,239,.18)}
 @media(max-width:1000px){ .rt-wrap{padding:0 8px 10px} }
 
-/* =====================================================================
-   โหมดวิเคราะห์เส้นทาง: ขยายแผนที่เต็มพื้นที่หน้าจอ (ใช้เมื่อ body มี class rt-mode)
-   ===================================================================== */
 body.rt-mode .app{
   grid-template-columns:370px minmax(0,1fr);
   grid-template-rows:max(520px,calc(100vh - var(--rt-hdr,72px) - 28px)) auto;
@@ -216,6 +222,134 @@ body.rt-mode #mapStatus{flex:0 0 auto}
     height:calc(100dvh - var(--rt-hdr,72px) - 130px);
   }
 }
+
+/* =====================================================================
+   UPGRADE: MULTI-VEHICLE ROUTE CORRELATION & INVESTIGATION INTELLIGENCE
+   Namespace prefix: mvi- (ไม่กระทบ CSS เดิม)
+   ===================================================================== */
+.mvi-nav{
+  display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:#0a1426;
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:900;
+}
+.mvi-nav::-webkit-scrollbar{height:5px}
+.mvi-nav::-webkit-scrollbar-thumb{background:#2a4066;border-radius:4px}
+.mvi-tab{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:9px;
+  border:1px solid #22385c;background:var(--panel);color:var(--muted);
+  font-weight:600;font-size:13px;white-space:nowrap;transition:.15s;
+}
+.mvi-tab:hover{color:var(--text);border-color:var(--accent)}
+.mvi-tab.on{background:linear-gradient(135deg,#133548,#0e2638);color:var(--accent);border-color:var(--accent);box-shadow:0 0 12px rgba(45,212,191,.18)}
+.mvi-badge{
+  background:#1f3354;color:var(--text);font-size:11px;padding:1px 6px;border-radius:10px;font-weight:700;
+}
+.mvi-tab.on .mvi-badge{background:var(--accent);color:#042424}
+
+.mvi-casebar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  padding:8px 16px;background:linear-gradient(90deg,#0c1c36,#112444);border-bottom:1px solid var(--line);
+  font-size:12.5px;
+}
+.mvi-casebar strong{color:var(--amber)}
+.mvi-shell{max-width:1800px;margin:0 auto;padding:14px;display:none;flex-direction:column;gap:14px}
+.mvi-shell.on{display:flex}
+
+/* Multi-file Dropzone */
+.mvi-drop{
+  border:2px dashed #2e4b78;border-radius:14px;padding:22px;text-align:center;
+  background:radial-gradient(circle at center,#112240,#0a1426);transition:.2s;cursor:pointer;
+}
+.mvi-drop.drag{border-color:var(--accent);background:#122d46;box-shadow:0 0 20px rgba(45,212,191,.2)}
+.mvi-progress{height:8px;background:#0a1426;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin-top:10px;display:none}
+.mvi-progress.on{display:block}
+.mvi-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--blue));transition:width .2s}
+
+/* Grids & Cards */
+.mvi-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mvi-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mvi-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:1100px){.mvi-grid3,.mvi-grid4{grid-template-columns:1fr 1fr}}
+@media(max-width:850px){.mvi-grid2,.mvi-grid3,.mvi-grid4{grid-template-columns:1fr}}
+
+.mvi-stat{background:#0a1426;border:1px solid var(--line);border-radius:10px;padding:12px}
+.mvi-stat span{color:var(--muted);font-size:12px;display:block}
+.mvi-stat strong{font-size:20px;font-weight:700;color:var(--text)}
+
+/* Badges & Pills */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.pill.high{background:rgba(45,212,191,.18);color:#5eead4;border:1px solid #2dd4bf}
+.pill.mod{background:rgba(56,189,248,.18);color:#7dd3fc;border:1px solid #38bdf8}
+.pill.low{background:rgba(251,191,36,.18);color:#fde047;border:1px solid #fbbf24}
+.pill.none{background:rgba(143,164,192,.15);color:#94a3b8;border:1px solid #475569}
+.pill.warn{background:rgba(251,113,133,.18);color:#fda4af;border:1px solid #fb7185}
+
+/* Segment Flow */
+.seg-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;background:#0a1426;border:1px solid var(--line);border-radius:10px}
+.seg-node{padding:5px 10px;border-radius:8px;font-size:12.5px;border:1px solid #2b4268;background:var(--panel2)}
+.seg-node.shared{background:rgba(45,212,191,.16);border-color:var(--accent);color:#99f6e4;font-weight:600}
+.seg-node.diverge{background:rgba(251,113,133,.18);border-color:var(--red);color:#fecdd3}
+.seg-node.rejoin{background:rgba(251,191,36,.18);border-color:var(--amber);color:#fef08a}
+.seg-arrow{color:var(--muted);font-weight:700}
+
+/* Shared Overlap Map */
+#mviOverlapMap{height:580px;min-height:420px;border-radius:12px;border:1px solid var(--line);background:#0a1426}
+.mvi-layer-bar{display:flex;flex-wrap:wrap;gap:10px;padding:10px;background:#0a1426;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.mvi-layer-chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 9px;border-radius:7px;background:var(--panel);border:1px solid #243b61;cursor:pointer}
+.mvi-swatch{width:12px;height:4px;border-radius:2px;display:inline-block}
+.mvi-dot{width:10px;height:10px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
+
+/* Horizontal Timeline */
+.tl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#0a1426;padding:14px}
+.tl-canvas{position:relative;min-width:900px}
+.tl-axis{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:12px;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.tl-lane{position:relative;height:66px;border-bottom:1px dashed #1e3356;display:flex;align-items:center}
+.tl-lane-label{position:sticky;left:0;z-index:5;background:rgba(10,20,38,.94);padding:4px 10px;border-right:1px solid var(--line);min-width:140px;font-weight:700;font-size:12.5px}
+.tl-track{position:relative;flex:1;height:100%}
+.tl-node{
+  position:absolute;top:50%;transform:translate(-50%,-50%);padding:4px 8px;border-radius:7px;
+  font-size:11px;white-space:nowrap;border:1px solid #fff;cursor:pointer;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.5);
+}
+.tl-sync-band{
+  position:absolute;top:0;bottom:0;background:rgba(45,212,191,.13);border-left:1px dashed var(--accent);border-right:1px dashed var(--accent);pointer-events:none;z-index:1;
+}
+.tl-gap{
+  position:absolute;top:50%;height:2px;border-top:2px dotted #475569;transform:translateY(-50%);z-index:1;
+}
+
+/* Network Graph */
+.net-box{position:relative;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at center,#0f1f3a,#070e1b);overflow:hidden}
+#mviNetSvg{width:100%;height:540px;display:block;cursor:grab}
+#mviNetSvg:active{cursor:grabbing}
+
+/* Evidence Drawer / Modal */
+.mvi-modal-bg{
+  position:fixed;inset:0;background:rgba(4,9,18,.78);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;padding:16px;z-index:2000;
+}
+.mvi-modal-bg.on{display:flex}
+.mvi-modal{
+  background:var(--panel);border:1px solid #2e4b78;border-radius:16px;max-width:960px;width:100%;
+  max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.7);
+}
+.mvi-modal-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.mvi-modal-body{padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+
+/* Alert Box */
+.mvi-alert{padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.55;border:1px solid}
+.mvi-alert.info{background:rgba(56,189,248,.1);border-color:#0284c7;color:#bae6fd}
+.mvi-alert.warn{background:rgba(251,191,36,.1);border-color:#b45309;color:#fde68a}
+.mvi-alert.danger{background:rgba(251,113,133,.12);border-color:#e11d48;color:#fecdd3}
+
+/* Print Report Styles */
+@media print{
+  body{background:#fff !important;color:#000 !important}
+  header.top,.mvi-nav,.mvi-casebar,#dashboardView,.no-print{display:none !important}
+  #view-report{display:block !important}
+  #reportPreview{border:0 !important;background:#fff !important;color:#000 !important;padding:0 !important}
+  #reportPreview .card,#reportPreview .mvi-stat{background:#fff !important;border:1px solid #ccc !important;color:#000 !important}
+  #reportPreview th{background:#eee !important;color:#000 !important}
+  #reportPreview td{color:#000 !important;border-color:#ccc !important}
+}
 </style>
 </head>
 
@@ -227,16 +361,49 @@ body.rt-mode #mapStatus{flex:0 0 auto}
     </div>
     <div>
       <h1>Vehicle Passage Analysis Pro CSD3</h1>
-      <p>ระบบวิเคราะห์ข้อมูลการเดินทางในเส้นทาง</p>
+      <p>ระบบวิเคราะห์ข้อมูลการเดินทางในเส้นทาง &amp; Multi-Vehicle Investigation Intelligence</p>
     </div>
   </div>
   <div class="actions">
-    <label class="btn" for="file">📂 นำเข้าไฟล์ Excel / CSV</label>
-    <input id="file" type="file" accept=".xlsx,.xls,.csv">
+    <label class="btn" for="file" title="นำเข้าไฟล์เดี่ยวหรือหลายไฟล์พร้อมกัน">📂 นำเข้าไฟล์ Excel / CSV</label>
+    <input id="file" type="file" accept=".xlsx,.xls,.csv" multiple>
+    <button class="btn blue" id="btnQuickMultiImport">📚 จัดการหลายไฟล์ (<span id="hdrFileCount">0</span>)</button>
     <button class="btn ghost" id="export">⬇ ส่งออก CSV</button>
   </div>
 </header>
 
+<!-- ===== INVESTIGATION WORKSPACE NAVIGATION BAR (เชื่อมโยงทุกโมดูล) ===== -->
+<nav class="mvi-nav" id="mviNav" aria-label="โมดูลการสืบสวนและวิเคราะห์เส้นทาง">
+  <button class="mvi-tab on" data-view="dashboard">📊 Dashboard หลัก</button>
+  <button class="mvi-tab" data-view="files">🗂️ Multi-File Manager <span class="mvi-badge" id="navFileBadge">0</span></button>
+  <button class="mvi-tab" data-view="compare">🔀 Route Correlation &amp; Comparison</button>
+  <button class="mvi-tab" data-view="overlapmap">🗺️ Shared Route Map</button>
+  <button class="mvi-tab" data-view="rel">🕸️ Vehicle Relationship &amp; Graph <span class="mvi-badge" id="navRelBadge">0</span></button>
+  <button class="mvi-tab" data-view="timeline">⏱️ Movement Timeline</button>
+  <button class="mvi-tab" data-view="patterns">🔁 Repeated Route &amp; O/D</button>
+  <button class="mvi-tab" data-view="anomaly">🚨 Anomaly &amp; Hotspot <span class="mvi-badge" id="navAnomBadge">0</span></button>
+  <button class="mvi-tab" data-view="advfilter">🔎 Advanced Multi-Filter</button>
+  <button class="mvi-tab" data-view="case">📁 Investigation Case</button>
+  <button class="mvi-tab" data-view="report">📄 Report Generator</button>
+</nav>
+
+<!-- แถบสถานะคดีและชุดข้อมูลกลาง (Unified Dataset Bar) -->
+<div class="mvi-casebar">
+  <div>
+    📁 คดีที่ใช้งาน: <strong id="barCaseName">คดีทั่วไป (Default Workspace)</strong>
+    &nbsp;|&nbsp; ไฟล์ที่เปิดวิเคราะห์: <strong id="barActiveFiles">0 ไฟล์</strong>
+    &nbsp;|&nbsp; ชุดข้อมูลกลาง: <strong id="barTotalRows">0 รายการ</strong> (<span id="barTotalPlates">0 ทะเบียน</span>)
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="muted" id="barIntegrityNote">Data Traceability: พร้อมตรวจสอบย้อนกลับทุกแถวต้นฉบับ</span>
+    <button class="btn ghost sm" onclick="MVI.switchView('case')">เปลี่ยน/จัดการคดี</button>
+  </div>
+</div>
+
+<!-- =====================================================================
+     VIEW 1: DASHBOARD หลัก (ระบบเดิม 100% + ปุ่มส่งต่อไปวิเคราะห์หลายคัน)
+     ===================================================================== -->
+<div id="dashboardView">
 <main class="app">
   <!-- ===== ด้านข้าง ===== -->
   <aside class="side">
@@ -265,6 +432,13 @@ body.rt-mode #mapStatus{flex:0 0 auto}
         <div class="kpi"><span>ทะเบียนไม่ซ้ำ</span><strong id="kPlates">0</strong></div>
         <div class="kpi"><span>พบล่าสุด (พ.ศ.)</span><strong class="sm" id="kLatest">—</strong></div>
       </div>
+      <!-- Quick Intelligence Bridge -->
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <button class="btn ghost sm" id="dashSendCompare" title="ส่งทะเบียนที่เลือกไปเปรียบเทียบเส้นทาง">🔀 เปรียบเทียบรถ</button>
+        <button class="btn ghost sm" id="dashSendTimeline" title="ส่งทะเบียนที่เลือกไปดูไทม์ไลน์">⏱️ ดู Timeline</button>
+        <button class="btn ghost sm" id="dashSendRel" title="ค้นหารถที่สัมพันธ์กับทะเบียนนี้">🕸️ หารถสัมพันธ์</button>
+        <button class="btn ghost sm" id="dashAddCase" title="เพิ่มทะเบียนที่เลือกเข้าคดีปัจจุบัน">📁 เพิ่มเข้าคดี</button>
+      </div>
     </section>
 
     <section class="card">
@@ -273,7 +447,7 @@ body.rt-mode #mapStatus{flex:0 0 auto}
       <div id="hotspots" class="hslist"><p class="muted">ยังไม่มีข้อมูล</p></div>
     </section>
 
-    <!-- ===== โมดูลใหม่: วิเคราะห์เส้นทาง (ปิดไว้เป็นค่าเริ่มต้น) ===== -->
+    <!-- ===== โมดูลเดิม: วิเคราะห์เส้นทาง 1 คัน (ปิดไว้เป็นค่าเริ่มต้น) ===== -->
     <section class="card rt-card" id="rtCard">
       <h2>🚗 วิเคราะห์เส้นทางการเดินทางของรถผ่านกล้อง</h2>
       <label class="rt-toggle"><input type="checkbox" id="rtToggle"> เปิดใช้งานฟังก์ชันวิเคราะห์เส้นทาง</label>
@@ -334,7 +508,7 @@ body.rt-mode #mapStatus{flex:0 0 auto}
   </section>
 </main>
 
-<!-- ===== โมดูลใหม่: ตารางลำดับการเดินทาง (แสดงเมื่อวิเคราะห์เส้นทางแล้วเท่านั้น) ===== -->
+<!-- ===== โมดูลเดิม: ตารางลำดับการเดินทาง ===== -->
 <div class="rt-wrap" id="rtWrap">
   <section class="card">
     <h2>🚗 ตารางลำดับการเดินทาง (Vehicle Route Timeline)</h2>
@@ -349,6 +523,566 @@ body.rt-mode #mapStatus{flex:0 0 auto}
     </div>
     <p class="muted" style="margin:10px 0 0">⚠️ เส้นเชื่อมแสดงลำดับการตรวจพบตามเวลาตามโครงข่ายถนน ไม่ใช่หลักฐานยืนยันเส้นทางถนนที่รถใช้จริง</p>
   </section>
+</div>
+</div>
+
+<!-- =====================================================================
+     VIEW 2: MULTI-FILE IMPORT MANAGER (นำเข้าหลายไฟล์ไม่จำกัด + Batch + Traceability)
+     ===================================================================== -->
+<section class="mvi-shell" id="view-files">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <div>
+        <h2 style="margin:0">🗂️ Multi-File Import Manager &amp; Unified Dataset</h2>
+        <p class="muted" style="margin:2px 0 0">นำเข้าไฟล์ Excel (.xlsx, .xls) และ CSV ได้ไม่จำกัดจำนวน เพิ่มไฟล์สะสมได้ต่อเนื่อง แยกเก็บ Source Data / Normalized Data และตรวจสอบย้อนกลับได้ทุกแถว</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="mviSelectFilesBtn">➕ เลือกไฟล์เพิ่ม (หลายไฟล์)</button>
+        <button class="btn ghost" id="mviEnableAllFiles">เปิดใช้ทุกไฟล์</button>
+        <button class="btn danger sm" id="mviCancelBatch" style="display:none">⏹ ยกเลิกการประมวลผล</button>
+      </div>
+    </div>
+
+    <div class="mvi-drop" id="mviDropZone">
+      <div style="font-size:28px;margin-bottom:6px">📥</div>
+      <strong style="font-size:15px">ลากและวางไฟล์ Excel (.xlsx, .xls) หรือ CSV ที่นี่ (รองรับหลายไฟล์พร้อมกัน)</strong>
+      <p class="muted" style="margin:4px 0 0">ระบบจะประมวลผลแบบ Batch Processing, ตรวจสอบไฟล์ซ้ำ/แถวซ้ำ, บันทึกชื่อไฟล์/ชื่อ Sheet/เลขแถวต้นฉบับ และรวมเข้าสู่ชุดข้อมูลกลางโดยไม่สูญเสียแหล่งที่มา</p>
+      <div class="mvi-progress" id="mviBatchProg"><div class="mvi-progress-bar" id="mviBatchBar"></div></div>
+      <p class="muted" id="mviBatchStatus" style="margin:8px 0 0"></p>
+    </div>
+
+    <div class="mvi-grid4" style="margin-top:14px">
+      <div class="mvi-stat"><span>ไฟล์ที่นำเข้าทั้งหมด</span><strong id="mfTotalFiles">0</strong></div>
+      <div class="mvi-stat"><span>รายการนำเข้าสำเร็จ (Valid)</span><strong id="mfValidRows" style="color:var(--accent)">0</strong></div>
+      <div class="mvi-stat"><span>รายการไม่ผ่านตรวจสอบ / ซ้ำ</span><strong id="mfInvalidDup" style="color:var(--amber)">0 / 0</strong></div>
+      <div class="mvi-stat"><span>ทะเบียนรถไม่ซ้ำรวมทุกไฟล์</span><strong id="mfUniquePlates" style="color:var(--blue)">0</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h2 style="margin:0">📋 File Manager Table &amp; Cross-File Plate Search</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="mfPlateSearch" placeholder="🔍 ค้นหาทะเบียนรถข้ามทุกไฟล์..." style="width:260px">
+        <button class="btn ghost sm" id="mfSearchBtn">ค้นหาในทุกไฟล์</button>
+      </div>
+    </div>
+    <div id="mfSearchResult" style="margin-bottom:10px"></div>
+    <div class="tablewrap">
+      <table class="main">
+        <thead>
+          <tr>
+            <th>เปิดวิเคราะห์</th>
+            <th>FILE NAME</th>
+            <th>RECORDS (ผ่าน / ทั้งหมด)</th>
+            <th>VEHICLES</th>
+            <th>DATE RANGE (พ.ศ.)</th>
+            <th>STATUS</th>
+            <th>ACTION</th>
+          </tr>
+        </thead>
+        <tbody id="mfTableBody">
+          <tr><td colspan="7">ยังไม่มีไฟล์ในระบบ — กรุณานำเข้าไฟล์ Excel หรือ CSV</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 3: MULTI-VEHICLE ROUTE CORRELATION & SEGMENT MATCHING
+     ===================================================================== -->
+<section class="mvi-shell" id="view-compare">
+  <div class="card">
+    <h2>🔀 Multi-Vehicle Route Correlation &amp; Segment Matching</h2>
+    <p class="muted" style="margin:-4px 0 12px">เปรียบเทียบเส้นทางการเดินทางของรถ 2 คันขึ้นไป วิเคราะห์ช่วงกล้องที่ใช้ร่วมกัน (Route Segments), ลำดับกล้อง, ระยะทางร่วม, ช่วงเวลา และค้นหารถคันอื่นที่ปรากฏในเส้นทางเดียวกัน</p>
+    <div class="mvi-grid4">
+      <label class="f">รถคันที่ 1 (VEHICLE A)
+        <select id="cmpPlateA"><option value="">— เลือกรถ A —</option></select>
+      </label>
+      <label class="f">รถคันที่ 2 (VEHICLE B)
+        <select id="cmpPlateB"><option value="">— เลือกรถ B —</option></select>
+      </label>
+      <label class="f">ช่วงเวลาที่ยอมรับได้ (Time Tolerance)
+        <select id="cmpTolerance">
+          <option value="5">5 นาที</option>
+          <option value="10">10 นาที</option>
+          <option value="15" selected>15 นาที</option>
+          <option value="30">30 นาที</option>
+          <option value="60">60 นาที</option>
+          <option value="1440">24 ชั่วโมง (วันเดียวกัน)</option>
+          <option value="custom">กำหนดเอง (นาที)</option>
+        </select>
+      </label>
+      <label class="f" id="cmpCustomTolWrap" style="display:none">ระบุเวลา (นาที)
+        <input type="number" id="cmpCustomTol" min="1" max="10080" value="20">
+      </label>
+      <label class="f">วันที่เริ่มต้น (ไม่ระบุ = ทุกวัน)
+        <input type="date" id="cmpStart">
+      </label>
+      <label class="f">วันที่สิ้นสุด
+        <input type="date" id="cmpEnd">
+      </label>
+      <div class="f" style="justify-content:flex-end">
+        <button class="btn" id="btnRunCompare" style="justify-content:center">🧭 วิเคราะห์ความสัมพันธ์เส้นทาง</button>
+      </div>
+      <div class="f" style="justify-content:flex-end">
+        <button class="btn blue" id="btnOpenOverlapMap" style="justify-content:center">🗺️ แสดงเส้นทางร่วมบนแผนที่</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cmpResultsArea" style="display:none;flex-direction:column;gap:14px">
+    <!-- Summary & Similarity Card -->
+    <div class="card" id="cmpSummaryCard"></div>
+
+    <!-- Route Segment Matching -->
+    <div class="card">
+      <h3>🧩 3.1 Route Segment Matching (ช่วงเส้นทางที่ใช้ร่วมกัน / จุดแยก / จุดบรรจบ)</h3>
+      <div id="cmpSegmentsBody"></div>
+    </div>
+
+    <!-- Time-Based Route Correlation -->
+    <div class="card">
+      <h3>⏱️ 3.3 Time-Based Route Correlation (เปรียบเทียบเวลาผ่านจุดตรวจแต่ละกล้อง)</h3>
+      <div class="tablewrap">
+        <table class="main">
+          <thead>
+            <tr>
+              <th>กล้อง / จุดตรวจ</th>
+              <th>เวลา รถ A</th>
+              <th>เวลา รถ B</th>
+              <th>ผลต่างเวลา ($\Delta t$)</th>
+              <th>ช่วงเวลาจากกล้องก่อน (A / B)</th>
+              <th>ความเร็วเฉลี่ยประมาณ (A / B)</th>
+              <th>สถานะความสอดคล้อง</th>
+              <th>หลักฐานต้นฉบับ</th>
+            </tr>
+          </thead>
+          <tbody id="cmpTimeTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Other Vehicles on Same Corridor -->
+    <div class="card">
+      <h3>🚘 รถคันอื่นที่ปรากฏในกลุ่มกล้อง/เส้นทางเดียวกัน (Co-Present Vehicles)</h3>
+      <div id="cmpOtherVehicles"></div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 4: SHARED ROUTE OVERLAP MAP (LEAFLET MULTI-LAYER)
+     ===================================================================== -->
+<section class="mvi-shell" id="view-overlapmap">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <div>
+        <h2 style="margin:0">🗺️ Shared Route Overlap Map (เปรียบเทียบเส้นทางร่วมบนแผนที่)</h2>
+        <p class="muted" style="margin:2px 0 0">ใช้พิกัดจริงจากฐานข้อมูลกล้องเท่านั้น | เส้นถนนคำนวณจากโครงข่าย OSRM ไม่ใช่ GPS จริงของรถ</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div class="seg" id="ovBaseSeg" role="group" aria-label="ชนิดแผนที่เปรียบเทียบ">
+          <button type="button" data-ovbase="road" class="on">🛣️ แผนที่เส้นทาง</button>
+          <button type="button" data-ovbase="sat">🛰️ ดาวเทียม</button>
+          <button type="button" data-ovbase="hybrid">🛰️ ดาวเทียม + ชื่อถนน</button>
+        </div>
+        <select id="ovPlateA" style="width:165px"><option value="">รถ A</option></select>
+        <select id="ovPlateB" style="width:165px"><option value="">รถ B</option></select>
+        <input type="date" id="ovStart" title="วันที่เริ่มต้นวิเคราะห์" style="width:145px">
+        <input type="date" id="ovEnd" title="วันที่สิ้นสุดวิเคราะห์" style="width:145px">
+        <label class="chk"><input type="checkbox" id="ovUseRoad" checked> ใช้แนวถนน (OSRM)</label>
+        <button class="btn sm" id="btnRenderOverlap">แสดงบนแผนที่</button>
+        <button class="btn ghost sm" id="btnFitOverlap">ซูมพอดีเส้นทาง</button>
+      </div>
+    </div>
+
+    <div class="mvi-layer-bar" id="ovLayerControls">
+      <label class="mvi-layer-chk"><input type="checkbox" data-ovlayer="vehA" checked><span class="mvi-swatch" style="background:#38bdf8"></span> VEHICLE A ROUTE</label>
+      <label class="mvi-layer-chk"><input type="checkbox" data-ovlayer="vehB" checked><span class="mvi-swatch" style="background:#fb923c"></span> VEHICLE B ROUTE</label>
+      <label class="mvi-layer-chk"><input type="checkbox" data-ovlayer="shared" checked><span class="mvi-swatch" style="background:#2dd4bf;height:6px"></span> SHARED ROUTE (คลิกดูรายละเอียด)</label>
+      <label class="mvi-layer-chk"><input type="checkbox" data-ovlayer="diverge" checked><span class="mvi-dot" style="background:#fb7185"></span> DIVERGING / REJOINING</label>
+      <label class="mvi-layer-chk"><input type="checkbox" data-ovlayer="commonCam" checked><span class="mvi-dot" style="background:#2dd4bf"></span> COMMON CAMERA POINTS</label>
+      <label class="mvi-layer-chk"><input type="checkbox" data-ovlayer="uniqueCam" checked><span class="mvi-dot" style="background:#94a3b8"></span> UNIQUE CAMERA POINTS</label>
+    </div>
+
+    <div id="mviOverlapMap"></div>
+    <p id="ovMapStatus" class="muted" style="margin:8px 0 0">เลือกรถ A และรถ B แล้วกด "แสดงบนแผนที่"</p>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 5: VEHICLE RELATIONSHIP INTELLIGENCE, MATRIX & NETWORK GRAPH
+     ===================================================================== -->
+<section class="mvi-shell" id="view-rel">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin:0">🕸️ Vehicle Relationship Intelligence &amp; Network Graph</h2>
+        <p class="muted" style="margin:2px 0 0">วิเคราะห์ความสัมพันธ์ระหว่างรถทุกคันในชุดข้อมูล ค้นหารถที่ใช้เส้นทางร่วมกัน ผ่านกล้องชุดเดียวกัน หรือเดินทางในช่วงเวลาใกล้เคียงกัน</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label class="f" style="flex-direction:row;align-items:center;gap:6px">Time Tolerance (นาที):
+          <input type="number" id="relTol" value="15" min="1" max="1440" style="width:80px;padding:6px">
+        </label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:6px">กล้องร่วมขั้นต่ำ:
+          <input type="number" id="relMinCam" value="2" min="1" max="50" style="width:70px;padding:6px">
+        </label>
+        <button class="btn" id="btnBuildRel">⚡ ประมวลผลความสัมพันธ์ทั้งระบบ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mvi-grid2">
+    <!-- Interactive Network Graph -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3 style="margin:0">Multi-Vehicle Network Graph</h3>
+        <span class="muted">คลิก Node (รถ) หรือ Edge (เส้นความสัมพันธ์) เพื่อดูหลักฐาน</span>
+      </div>
+      <div class="net-box">
+        <svg id="mviNetSvg" viewBox="0 0 800 540"></svg>
+      </div>
+    </div>
+
+    <!-- Route Comparison Matrix -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3 style="margin:0">Route Comparison Matrix (ตารางเปรียบเทียบไขว้)</h3>
+        <span class="muted">แสดงรถสูงสุด 15 คันที่มีความเคลื่อนไหวสูงสุด</span>
+      </div>
+      <div class="tablewrap" style="max-height:540px" id="mviMatrixWrap">
+        <p class="muted" style="padding:12px">กด "ประมวลผลความสัมพันธ์ทั้งระบบ" เพื่อสร้าง Matrix</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Relationship Table -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h3 style="margin:0">ตารางความสัมพันธ์ระหว่างยานพาหนะ (เรียงตามระดับความสอดคล้องสูงสุด)</h3>
+      <input type="text" id="relFilterInput" placeholder="กรองทะเบียนรถในตาราง..." style="width:240px">
+    </div>
+    <div class="tablewrap">
+      <table class="main">
+        <thead>
+          <tr>
+            <th>VEHICLE A</th>
+            <th>VEHICLE B</th>
+            <th>COMMON CAMERAS</th>
+            <th>SHARED DISTANCE</th>
+            <th>TIME DIFFERENCE</th>
+            <th>SIMILARITY</th>
+            <th>RELATIONSHIP</th>
+            <th>ACTION</th>
+          </tr>
+        </thead>
+        <tbody id="relTableBody">
+          <tr><td colspan="8">ยังไม่มีผลการวิเคราะห์ — กด "ประมวลผลความสัมพันธ์ทั้งระบบ"</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 6: HORIZONTAL MULTI-VEHICLE MOVEMENT TIMELINE
+     ===================================================================== -->
+<section class="mvi-shell" id="view-timeline">
+  <div class="card">
+    <h2>⏱️ Multi-Vehicle Movement Timeline (ไทม์ไลน์เปรียบเทียบแนวนอน)</h2>
+    <p class="muted" style="margin:-4px 0 12px">เปรียบเทียบลำดับเวลาการผ่านกล้องของรถหลายคันพร้อมกัน แสดงช่วงเวลาที่สัมพันธ์กัน (แถบสีเขียวมรกต) และช่วงที่ไม่พบข้อมูล (เส้นประ)</p>
+    <div class="mvi-grid4">
+      <label class="f" style="grid-column:span 2">เลือกทะเบียนรถที่ต้องการเปรียบเทียบ (กด Ctrl/Cmd เลือกได้หลายคัน หรือพิมพ์คั่นด้วยเครื่องหมายจุลภาค)
+        <input type="text" id="tlPlatesInput" placeholder="เช่น กข 1234, ขค 5678 หรือเลือกจากรายการด้านขวา">
+      </label>
+      <label class="f">เพิ่มรถเข้า Timeline
+        <select id="tlAddPlateSelect"><option value="">+ เลือกทะเบียนเพิ่ม</option></select>
+      </label>
+      <label class="f">วันที่วิเคราะห์ (ไม่ระบุ = ช่วงข้อมูลทั้งหมด)
+        <input type="date" id="tlDate">
+      </label>
+      <label class="f">เวลาเริ่มต้น
+        <input type="time" id="tlTimeStart" value="00:00">
+      </label>
+      <label class="f">เวลาสิ้นสุด
+        <input type="time" id="tlTimeEnd" value="23:59">
+      </label>
+      <label class="f">ระดับการซูม Timeline (<span id="tlZoomVal">100%</span>)
+        <input type="range" id="tlZoom" min="100" max="500" step="25" value="100">
+      </label>
+      <div class="f" style="justify-content:flex-end">
+        <button class="btn" id="btnRenderTimeline" style="justify-content:center">📊 สร้าง Timeline เปรียบเทียบ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="tlSummary" class="muted" style="margin-bottom:10px">เลือกทะเบียนรถอย่างน้อย 1–2 คัน แล้วกด "สร้าง Timeline เปรียบเทียบ"</div>
+    <div class="tl-wrap">
+      <div class="tl-canvas" id="tlCanvas"></div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 7: REPEATED ROUTE PATTERN & ORIGIN/DESTINATION ANALYSIS
+     ===================================================================== -->
+<section class="mvi-shell" id="view-patterns">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin:0">🔁 Repeated Route Pattern &amp; Origin/Destination Analysis</h2>
+        <p class="muted" style="margin:2px 0 0">แยกวิเคราะห์ระหว่าง "การเดินทางซ้ำของรถคันเดียวกัน" กับ "การใช้เส้นทางร่วมกันซ้ำระหว่างรถต่างคัน" และจุดเริ่มต้น/สิ้นสุดที่พบในระบบกล้อง</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="patPlateFilter" style="width:200px"><option value="">ทุกทะเบียนรถ</option></select>
+        <button class="btn" id="btnRunPatterns">🔍 วิเคราะห์รูปแบบซ้ำ &amp; ต้นทาง/ปลายทาง</button>
+      </div>
+    </div>
+    <div class="mvi-alert warn" style="margin-top:10px">
+      ⚠️ <b>ข้อจำกัดเชิงวิเคราะห์ (Analytical Limitation):</b> "กล้องแรกที่พบ" และ "กล้องสุดท้ายที่พบ" เป็นเพียงจุดตรวจจับแรกและสุดท้ายที่มีบันทึกในฐานข้อมูลกล้องที่นำเข้าเท่านั้น <b>ไม่จำเป็นต้องเป็นจุดต้นทาง (Origin) หรือจุดปลายทาง (Destination) ที่แท้จริงของยานพาหนะ</b>
+    </div>
+  </div>
+
+  <div class="mvi-grid2">
+    <div class="card">
+      <h3>1) รูปแบบเส้นทางซ้ำของรถคันเดียวกัน (Single-Vehicle Habitual Routes)</h3>
+      <div class="tablewrap">
+        <table class="main">
+          <thead><tr><th>ทะเบียน</th><th>รูปแบบเส้นทาง</th><th>จำนวนครั้ง/วัน</th><th>วันในสัปดาห์</th><th>ช่วงเวลา</th><th>หลักฐาน</th></tr></thead>
+          <tbody id="patSingleBody"><tr><td colspan="6">กดปุ่มวิเคราะห์เพื่อประมวลผล</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>2) รูปแบบเส้นทางร่วมซ้ำระหว่างรถต่างคัน (Multi-Vehicle Recurring Corridors)</h3>
+      <div class="tablewrap">
+        <table class="main">
+          <thead><tr><th>รถที่เกี่ยวข้อง</th><th>ช่วงกล้องร่วม</th><th>จำนวนวันที่พบซ้ำ</th><th>ช่วงเวลา</th><th>วันที่พบ</th><th>หลักฐาน</th></tr></thead>
+          <tbody id="patMultiBody"><tr><td colspan="6">กดปุ่มวิเคราะห์เพื่อประมวลผล</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🧭 Origin &amp; Destination Analysis (วิเคราะห์จุดแรกที่พบ - จุดสุดท้ายที่พบรายวัน)</h3>
+    <div class="tablewrap">
+      <table class="main">
+        <thead><tr><th>ทะเบียนรถ</th><th>กล้องแรกที่พบบ่อยสุด</th><th>กล้องสุดท้ายที่พบบ่อยสุด</th><th>เส้นทาง O→D ที่ใช้บ่อย</th><th>จำนวนวันเดินทาง</th><th>เส้นทางที่เบี่ยงเบนจากปกติ</th></tr></thead>
+        <tbody id="odTableBody"><tr><td colspan="6">กดปุ่มวิเคราะห์เพื่อประมวลผล</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 8: ANOMALOUS ROUTE DETECTION & INVESTIGATION HOTSPOT
+     ===================================================================== -->
+<section class="mvi-shell" id="view-anomaly">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin:0">🚨 Anomalous Route Detection &amp; Investigation Hotspot</h2>
+        <p class="muted" style="margin:2px 0 0">ตรวจจับความผิดแผกจากรูปแบบปกติ (เปลี่ยนเส้นทาง, กล้องที่ไม่เคยปรากฏ, ช่วงเวลาผิดปกติ, ความเร็วระหว่างกล้องสูง/ต่ำผิดปกติ) และจุดรวมรถเป้าหมาย</p>
+      </div>
+      <button class="btn" id="btnRunAnomaly">🛡️ ตรวจจับความผิดปกติ &amp; Hotspot</button>
+    </div>
+    <div class="mvi-alert info" style="margin-top:10px">
+      ℹ️ <b>หลักเกณฑ์การประเมิน:</b> ผลการตรวจจับทั้งหมดเป็นเพียง <b>ข้อสังเกตเชิงสถิติและพฤติกรรมการเดินทางที่แตกต่างจากค่าฐาน (Baseline Deviation)</b> เพื่อใช้ประกอบการตรวจสอบเพิ่มเติม ห้ามตีความเป็นพฤติการณ์ผิดกฎหมายโดยอัตโนมัติ
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>รายการข้อสังเกตความผิดปกติของเส้นทางและเวลา (Detected Deviations)</h3>
+    <div class="tablewrap">
+      <table class="main">
+        <thead>
+          <tr>
+            <th>ANOMALY TYPE</th>
+            <th>VEHICLE</th>
+            <th>DATE</th>
+            <th>LOCATION</th>
+            <th>PREVIOUS PATTERN</th>
+            <th>CURRENT PATTERN</th>
+            <th>DEVIATION</th>
+            <th>EVIDENCE</th>
+          </tr>
+        </thead>
+        <tbody id="anomTableBody">
+          <tr><td colspan="8">กดปุ่ม "ตรวจจับความผิดปกติ &amp; Hotspot" เพื่อวิเคราะห์</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🔥 Investigation Hotspot (จุดตรวจที่มีรถหลายคันปรากฏร่วมกันบ่อยครั้ง)</h3>
+    <div class="tablewrap">
+      <table class="main">
+        <thead><tr><th>จุดติดตั้งกล้อง</th><th>พิกัด</th><th>จำนวนรถไม่ซ้ำ (คัน)</th><th>จำนวนครั้งรวม</th><th>ช่วงเวลาหนาแน่น</th><th>รายชื่อทะเบียนรถที่พบ</th></tr></thead>
+        <tbody id="invHotspotBody"><tr><td colspan="6">กดปุ่มวิเคราะห์เพื่อแสดงจุด Hotspot</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 9: ADVANCED MULTI-CONDITION SEARCH & FILTER
+     ===================================================================== -->
+<section class="mvi-shell" id="view-advfilter">
+  <div class="card">
+    <h2>🔎 Advanced Multi-Condition Search &amp; Filter</h2>
+    <p class="muted" style="margin:-4px 0 12px">ค้นหาและกรองข้อมูลข้ามทุกไฟล์พร้อมกันด้วยเงื่อนไขผสมผสานหลายมิติ</p>
+    <div class="mvi-grid4">
+      <label class="f">ทะเบียนรถ (บางส่วนหรือเต็ม)
+        <input type="text" id="afPlate" placeholder="เช่น 1กข, 8899">
+      </label>
+      <label class="f">ชื่อกล้อง / จุดติดตั้ง
+        <input type="text" id="afCamera" placeholder="ชื่อกล้อง">
+      </label>
+      <label class="f">จังหวัด / อำเภอ (จากชื่อกล้องหรือคอลัมน์จังหวัด)
+        <input type="text" id="afProvince" placeholder="เช่น ชลบุรี, ขอนแก่น, เมือง">
+      </label>
+      <label class="f">วันในสัปดาห์
+        <select id="afDow">
+          <option value="">ทุกวันในสัปดาห์</option>
+          <option value="1">วันจันทร์</option>
+          <option value="2">วันอังคาร</option>
+          <option value="3">วันพุธ</option>
+          <option value="4">วันพฤหัสบดี</option>
+          <option value="5">วันศุกร์</option>
+          <option value="6">วันเสาร์</option>
+          <option value="0">วันอาทิตย์</option>
+        </select>
+      </label>
+      <label class="f">วันที่เริ่มต้น
+        <input type="date" id="afStart">
+      </label>
+      <label class="f">วันที่สิ้นสุด
+        <input type="date" id="afEnd">
+      </label>
+      <label class="f">ช่วงเวลาเริ่มต้น
+        <input type="time" id="afTimeStart">
+      </label>
+      <label class="f">ช่วงเวลาสิ้นสุด
+        <input type="time" id="afTimeEnd">
+      </label>
+      <label class="f">จำนวนครั้งที่ผ่านจุดนี้ขั้นต่ำ
+        <input type="number" id="afMinHits" min="1" value="1">
+      </label>
+      <label class="f">เฉพาะรถที่มีเส้นทางร่วมกับทะเบียน
+        <select id="afCoPlate"><option value="">— ไม่จำกัด —</option></select>
+      </label>
+      <div class="f" style="justify-content:flex-end">
+        <button class="btn" id="btnRunAdvFilter" style="justify-content:center">🔎 ค้นหาตามเงื่อนไข</button>
+      </div>
+      <div class="f" style="justify-content:flex-end">
+        <button class="btn ghost" id="btnResetAdvFilter" style="justify-content:center">ล้างเงื่อนไข</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0" id="afResultCount">ผลการค้นหา: 0 รายการ</h3>
+      <button class="btn ghost sm" id="btnExportAdvCsv">⬇ ส่งออกผลลัพธ์ CSV</button>
+    </div>
+    <div class="tablewrap">
+      <table class="main">
+        <thead><tr><th>ทะเบียน</th><th>กล้อง</th><th>จังหวัด/พื้นที่</th><th>วันที่ (พ.ศ.)</th><th>เวลา</th><th>วันในสัปดาห์</th><th>ไฟล์ต้นฉบับ (Row)</th><th>หลักฐาน</th></tr></thead>
+        <tbody id="afTableBody"><tr><td colspan="8">ระบุเงื่อนไขแล้วกด "ค้นหาตามเงื่อนไข"</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 10: INVESTIGATION CASE WORKSPACE
+     ===================================================================== -->
+<section class="mvi-shell" id="view-case">
+  <div class="mvi-grid2">
+    <div class="card">
+      <h2>📁 Investigation Case Workspace (จัดการคดีและแยกชุดข้อมูล)</h2>
+      <p class="muted" style="margin:-4px 0 12px">แยกข้อมูลแต่ละคดีออกจากกันอย่างเด็ดขาด บันทึกทะเบียนเป้าหมาย ไฟล์ข้อมูลที่อนุญาต เส้นทางที่สนใจ และบันทึกการสืบสวน</p>
+      <div class="fgrid">
+        <label class="f full">เลือกคดีที่มีอยู่
+          <select id="caseSelect"></select>
+        </label>
+        <label class="f full">ชื่อคดี / เลขที่คดีสืบสวน
+          <input type="text" id="caseNameInput" placeholder="เช่น คดีติดตามรถต้องสงสัย กข-9999">
+        </label>
+        <label class="f full">เพิ่มทะเบียนรถเป้าหมายเข้าคดี
+          <div style="display:flex;gap:6px">
+            <select id="caseAddPlateSel"><option value="">— เลือกทะเบียนจากข้อมูล —</option></select>
+            <button class="btn sm" id="btnCaseAddPlate">เพิ่มรถ</button>
+          </div>
+        </label>
+        <div class="full">
+          <span class="muted">ทะเบียนรถเป้าหมายในคดีนี้:</span>
+          <div id="caseTargetPlates" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div>
+        </div>
+        <label class="f full">หมายเหตุการสืบสวน (Investigation Notes)
+          <textarea id="caseNotes" rows="4" placeholder="บันทึกข้อสังเกต พฤติการณ์ จุดนัดพบ หรือสมมติฐานการสืบสวน..."></textarea>
+        </label>
+        <button class="btn" id="btnCaseSave">💾 บันทึกข้อมูลคดี</button>
+        <button class="btn blue" id="btnCaseNew">➕ สร้างคดีใหม่</button>
+        <button class="btn ghost" id="btnCaseExportJson">⬇ สำรองไฟล์คดี (.json)</button>
+        <button class="btn danger" id="btnCaseDelete">🗑️ ลบคดีนี้</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📌 หลักฐานและรายการที่บันทึกไว้ในคดี (Saved Intelligence Pins)</h3>
+      <p class="muted">เลือกไฟล์ข้อมูลที่อนุญาตให้นำมาวิเคราะห์ในคดีนี้ (ป้องกันข้อมูลต่างคดีปะปนกัน)</p>
+      <div id="caseFileScope" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;padding:8px;background:#0a1426;border:1px solid var(--line);border-radius:8px;margin-bottom:12px"></div>
+      <h3>รายการเส้นทางและความสัมพันธ์ที่บันทึกไว้</h3>
+      <div id="caseSavedItems" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto">
+        <p class="muted">ยังไม่มีรายการที่บันทึกไว้ — สามารถกดปุ่ม "📌 บันทึกลงคดี" ได้จากหน้าวิเคราะห์เส้นทางและความสัมพันธ์</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     VIEW 11: INVESTIGATION REPORT GENERATOR
+     ===================================================================== -->
+<section class="mvi-shell" id="view-report">
+  <div class="card no-print">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin:0">📄 Investigation Report Generator (สร้างรายงานการสืบสวน)</h2>
+        <p class="muted" style="margin:2px 0 0">สร้างรายงานครบถ้วน 12 หัวข้อมาตรฐาน พร้อมหลักฐานอ้างอิงไฟล์ต้นฉบับ และข้อจำกัดทางเทคนิค</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="repScopePlate" style="width:210px"><option value="">รายงานภาพรวม / รถเป้าหมายในคดี</option></select>
+        <button class="btn" id="btnGenerateReport">📝 สร้างตัวอย่างรายงาน</button>
+        <button class="btn blue" onclick="window.print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+        <button class="btn amber" id="btnExportReportXlsx">📊 ส่งออก Excel (.xlsx)</button>
+        <button class="btn ghost" id="btnExportReportCsv">⬇ ส่งออก CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="reportPreview">
+    <p class="muted">เลือกขอบเขตข้อมูลแล้วกด "สร้างตัวอย่างรายงาน" เพื่อดูรายงานฉบับสมบูรณ์</p>
+  </div>
+</section>
+
+<!-- =====================================================================
+     MODAL: EVIDENCE TRACEABILITY INSPECTOR (ตรวจสอบหลักฐานย้อนกลับ)
+     ===================================================================== -->
+<div class="mvi-modal-bg" id="mviEvidenceModal">
+  <div class="mvi-modal">
+    <div class="mvi-modal-head">
+      <strong id="mviModalTitle">🔍 หลักฐานข้อมูลต้นฉบับ (Source Data Traceability)</strong>
+      <button class="btn ghost sm" onclick="MVI.closeModal()">✕ ปิด</button>
+    </div>
+    <div class="mvi-modal-body" id="mviModalBody"></div>
+  </div>
 </div>
 
 <footer>
@@ -484,7 +1218,7 @@ function parseDateParts(v) {
     d = +m[1]; mo = +m[2]; y = +m[3];
   }
   if (m[4] !== undefined) { t = true; H = +m[4]; M = +m[5]; S = +(m[6] || 0); }
-  if (y >= 2400) y -= 543;                      // รองรับปี พ.ศ.
+  if (y >= 2400) y -= 543;
   if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   return { y, m: mo, d, H, M, S, t };
 }
@@ -511,26 +1245,17 @@ function buildDate(dv, tv) {
   return isNaN(dt) ? null : dt;
 }
 
-/* ---------------- นำเข้าไฟล์ ---------------- */
+/* ---------------- นำเข้าไฟล์ (รองรับทั้งไฟล์เดี่ยวและหลายไฟล์ผ่าน Multi-File Engine) ---------------- */
 $('file').addEventListener('change', async e => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  try {
-    $('status').textContent = 'กำลังอ่านไฟล์…';
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, { type: 'array' });
-    const sheet = wb.Sheets[wb.SheetNames[0]];
-    const data = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
-    if (!data.length) throw new Error('ไม่พบข้อมูลในชีตแรก');
-    processRows(data, file.name);
-  } catch (err) {
-    $('status').textContent = 'เกิดข้อผิดพลาด: ' + err.message;
-    alert('อ่านไฟล์ไม่ได้: ' + err.message);
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  if (window.MVI && typeof window.MVI.importFiles === 'function') {
+    await window.MVI.importFiles(files);
   }
   e.target.value = '';
 });
 
-function processRows(data, name) {
+function processRows(data, name, meta = {}) {
   const keys = Object.keys(data[0] || {});
   const col = {
     plate: findColumn(keys, ['ทะเบียนรถ', 'เลขทะเบียน', 'ทะเบียน', 'license plate', 'plate']),
@@ -545,16 +1270,15 @@ function processRows(data, name) {
   if (col.time && col.time === col.date) col.time = '';
 
   if (!col.plate || !col.lat || !col.lon) {
-    alert('ไม่พบคอลัมน์ทะเบียน หรือ ละติจูด/ลองจิจูด\nหัวตารางที่อ่านได้:\n' + keys.join(', '));
-    return;
+    throw new Error('ไม่พบคอลัมน์ทะเบียน หรือ ละติจูด/ลองจิจูด (หัวตาราง: ' + keys.join(', ') + ')');
   }
 
   const seen = new Set();
   let swapped = 0;
 
-  allRows = data.map((r, i) => {
+  const parsed = data.map((r, i) => {
     let lat = toCoord(r[col.lat]), lon = toCoord(r[col.lon]);
-    if (Math.abs(lat) > 90 && Math.abs(lon) <= 90) { [lat, lon] = [lon, lat]; swapped++; }  // สลับ lat/long ที่ใส่กลับกัน
+    if (Math.abs(lat) > 90 && Math.abs(lon) <= 90) { [lat, lon] = [lon, lat]; swapped++; }
     const valid = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
 
     const full = String((col.camera && r[col.camera]) || 'ไม่ระบุชื่อจุด').trim();
@@ -570,22 +1294,50 @@ function processRows(data, name) {
     seen.add(dupKey);
 
     return {
-      id: i + 1, plate, province: String((col.prov && r[col.prov]) || '').trim(),
-      camera: camName, cameraFull: full, agency, date, lat, lon, valid, isDup,
+      id: (meta.startId || 0) + i + 1,
+      recordId: `${meta.fileId || 'F0'}_R${i + 2}`,
+      fileId: meta.fileId || 'F0',
+      fileName: name,
+      sheetName: meta.sheetName || 'Sheet1',
+      rowNumber: i + 2,
+      importedAt: meta.importedAt || new Date(),
+      rawRow: r,
+      plate,
+      province: String((col.prov && r[col.prov]) || '').trim(),
+      camera: camName,
+      cameraFull: full,
+      agency,
+      date,
+      lat,
+      lon,
+      valid,
+      isDup,
+      dupKey,
       key: valid ? `${lat}|${lon}` : ''
     };
   });
 
+  if (!meta.skipGlobalAssign) {
+    allRows = parsed;
+    syncPlateDropdownAndStatus(name, swapped);
+  }
+  return { rows: parsed, swapped };
+}
+
+function syncPlateDropdownAndStatus(labelName, swapped = 0) {
+  const prevPlate = $('plate').value;
   const plates = [...new Set(allRows.map(r => r.plate))].sort();
   $('plate').innerHTML = '<option value="">ทุกทะเบียน</option>' +
     plates.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  if (plates.includes(prevPlate)) $('plate').value = prevPlate;
 
   const nValid = allRows.filter(r => r.valid).length;
   const nTime = allRows.filter(r => r.date).length;
   const nDup = allRows.filter(r => r.isDup).length;
-  $('status').textContent =
-    `${name} — ${allRows.length} แถว | พิกัดถูกต้อง ${nValid} | อ่านวันเวลาได้ ${nTime} | ซ้ำ ${nDup}` +
-    (swapped ? ` | สลับ lat/long ให้อัตโนมัติ ${swapped} แถว` : '');
+  $('status').textContent = allRows.length
+    ? `${labelName} — ${allRows.length.toLocaleString()} แถว | พิกัดถูกต้อง ${nValid.toLocaleString()} | อ่านวันเวลาได้ ${nTime.toLocaleString()} | ซ้ำ ${nDup.toLocaleString()}` +
+      (swapped ? ` | สลับ lat/long ให้อัตโนมัติ ${swapped} แถว` : '')
+    : 'กรุณานำเข้าไฟล์ Excel หรือ CSV';
   applyFilters(true);
 }
 
@@ -649,7 +1401,7 @@ function pinIcon(n, color) {
   const label = n > 99 ? '99+' : n;
   return L.divIcon({
     className: 'pin', iconSize: [36, 46],
-    iconAnchor: [18, 45],            // ปลายหมุดอยู่ที่ตำแหน่ง lat/long จริงพอดี
+    iconAnchor: [18, 45],
     popupAnchor: [0, -42], tooltipAnchor: [0, -40],
     html: `<svg viewBox="0 0 36 46" width="36" height="46" aria-hidden="true">
       <path d="M18 45C18 45 3 28.5 3 17.5a15 15 0 0 1 30 0C33 28.5 18 45 18 45z" fill="${color}" stroke="#fff" stroke-width="2.2"/>
@@ -692,7 +1444,6 @@ function renderMap(fit) {
 
   for (const s of spots) {
     const color = hitColor(s.hits);
-    // จุดวงกลมเล็กที่พิกัดจริง เพื่อตรวจสอบตำแหน่ง
     L.circleMarker([s.lat, s.lon], { radius: 3, color: '#fff', weight: 1.5, fillColor: '#0a1426', fillOpacity: 1, interactive: false }).addTo(spotLayer);
 
     const m = L.marker([s.lat, s.lon], { icon: pinIcon(s.hits, color), zIndexOffset: 1000 + s.hits });
@@ -782,10 +1533,11 @@ $('clear').addEventListener('click', () => {
 
 $('export').addEventListener('click', () => {
   if (!view.length) { alert('ไม่มีข้อมูลให้ส่งออก'); return; }
-  const head = ['ทะเบียนรถ', 'จังหวัด', 'จุดติดตั้งกล้อง', 'แหล่งข้อมูล', 'วันที่', 'เวลา', 'ละติจูด', 'ลองจิจูด', 'ผ่านจุดนี้รวม(ครั้ง)'];
+  const head = ['ทะเบียนรถ', 'จังหวัด', 'จุดติดตั้งกล้อง', 'แหล่งข้อมูล', 'วันที่', 'เวลา', 'ละติจูด', 'ลองจิจูด', 'ผ่านจุดนี้รวม(ครั้ง)', 'ไฟล์ต้นฉบับ', 'แถวที่'];
   const body = view.map(r => [
     r.plate, r.province, r.camera, r.agency, isoLocal(r.date), fmtTime(r.date),
-    r.valid ? r.lat : '', r.valid ? r.lon : '', r.valid && spotMap.get(r.key) ? spotMap.get(r.key).hits : ''
+    r.valid ? r.lat : '', r.valid ? r.lon : '', r.valid && spotMap.get(r.key) ? spotMap.get(r.key).hits : '',
+    r.fileName || '', r.rowNumber || ''
   ]);
   const csv = '\uFEFF' + [head, ...body].map(row =>
     row.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
@@ -803,25 +1555,23 @@ window.addEventListener('load', () => map.invalidateSize());
 </script>
 
 <!-- =====================================================================
-     โมดูลใหม่: Vehicle Route Timeline (Road Network Route Matching - OSRM)
-     แยกเป็นสคริปต์อิสระ อ่านข้อมูลจาก allRows (อ่านอย่างเดียว) และใช้ map เดิม
-     ไม่แก้ไข/เรียกใช้ฟังก์ชันกรอง นำเข้า ส่งออก หรือวาดหมุดเดิม
+     โมดูลเดิม: Vehicle Route Timeline (Road Network Route Matching - OSRM)
      ===================================================================== -->
 <script>
 (function () {
   'use strict';
   const $q = id => document.getElementById(id);
-  const RT_COLOR = '#d946ef';
   const RT_LINE = '#e879f9';
 
   let enabled = false;
-  let route = null;                 // { plate, pts:[{n,row}], segments:[{from,to,coords,ok,error}], bounds }
-  let layer = null;                 // layerGroup ของเส้นทางตามโครงข่ายถนน
+  let route = null;
+  let layer = null;
   let arrowLayer = null;
   let markers = [];
   let highlighted = null;
   let analyzeToken = 0;
   const segmentCache = new Map();
+  window.__OSRM_SEGMENT_CACHE = segmentCache;
 
   function ensurePane() {
     if (!map.getPane('rtPane')) {
@@ -837,7 +1587,6 @@ window.addEventListener('load', () => map.invalidateSize());
     el.innerHTML = text;
   }
 
-  /* ----- รายชื่อทะเบียน: อ่านจาก allRows ----- */
   function refreshPlates() {
     const sel = $q('rtPlate');
     const keep = sel.value;
@@ -847,13 +1596,11 @@ window.addEventListener('load', () => map.invalidateSize());
     if (plates.includes(keep)) sel.value = keep;
   }
 
-  // ตรวจจับเมื่อระบบเดิมนำเข้าไฟล์ใหม่ (รายการทะเบียนเดิมถูกสร้างใหม่) โดยไม่แก้ฟังก์ชันเดิม
   new MutationObserver(() => {
     refreshPlates();
-    if (route) clearRoute(true);       // ข้อมูลเปลี่ยน → ล้างเส้นทางเก่า
+    if (route) clearRoute(true);
   }).observe($q('plate'), { childList: true });
 
-  /* ----- เปิด/ปิดฟังก์ชัน ----- */
   $q('rtToggle').addEventListener('change', e => {
     enabled = e.target.checked;
     $q('rtPanel').classList.toggle('on', enabled);
@@ -864,7 +1611,6 @@ window.addEventListener('load', () => map.invalidateSize());
     else { clearRoute(true); showMsg(''); }
   });
 
-  /* ----- คำนวณเส้นทางตามโครงข่ายถนนจริง (OSRM Routing Engine) ----- */
   async function matchRoadSegment(a, b, signal) {
     if (a.lat === b.lat && a.lon === b.lon) {
       return { ok: true, coords: [], sameSpot: true };
@@ -877,9 +1623,7 @@ window.addEventListener('load', () => map.invalidateSize());
     const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=false`;
     try {
       const res = await fetch(url, { signal });
-      if (!res.ok) {
-        return { ok: false, reason: `HTTP ${res.status}` };
-      }
+      if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
       const data = await res.json();
       if (data.code !== 'Ok' || !Array.isArray(data.routes) || !data.routes.length) {
         return { ok: false, reason: data.message || data.code || 'ไม่พบเส้นทางในโครงข่ายถนน' };
@@ -888,7 +1632,6 @@ window.addEventListener('load', () => map.invalidateSize());
       if (!Array.isArray(rawCoords) || rawCoords.length < 2) {
         return { ok: false, reason: 'ข้อมูลเรขาคณิตเส้นทางไม่สมบูรณ์' };
       }
-      // แปลง [lon, lat] เป็น [lat, lon] สำหรับ Leaflet (รักษาพิกัดกล้องต้นฉบับไม่เปลี่ยนแปลง)
       const coords = rawCoords.map(c => [c[1], c[0]]);
       const result = { ok: true, coords, distance: data.routes[0].distance, duration: data.routes[0].duration };
       segmentCache.set(cacheKey, result);
@@ -898,10 +1641,10 @@ window.addEventListener('load', () => map.invalidateSize());
       return { ok: false, reason: 'ไม่สามารถเชื่อมต่อระบบคำนวณเส้นทางถนนได้' };
     }
   }
+  window.__matchRoadSegment = matchRoadSegment;
 
   let activeController = null;
 
-  /* ----- วิเคราะห์ ----- */
   async function analyze() {
     showMsg('');
     const plate = $q('rtPlate').value;
@@ -915,10 +1658,10 @@ window.addEventListener('load', () => map.invalidateSize());
     let noTime = 0, noCoord = 0;
     const usable = [];
     for (const r of mine) {
-      if (!r.date) { noTime++; continue; }                         // วันเวลาไม่สมบูรณ์
+      if (!r.date) { noTime++; continue; }
       const k = dayKey(r.date);
-      if ((s && k < s) || (e && k > e)) continue;                  // นอกช่วงวันที่
-      if (!r.valid) { noCoord++; continue; }                       // พิกัดใช้ไม่ได้
+      if ((s && k < s) || (e && k > e)) continue;
+      if (!r.valid) { noCoord++; continue; }
       usable.push(r);
     }
     usable.sort((a, b) => (a.date - b.date) || (a.id - b.id));
@@ -989,7 +1732,6 @@ window.addEventListener('load', () => map.invalidateSize());
     );
   }
 
-  /* ----- วาดบนแผนที่ตามแนวโครงข่ายถนนจริง ----- */
   function mkPin(n) {
     return L.divIcon({
       className: 'rt-pin' + (n > 99 ? ' big' : ''), iconSize: [34, 34], iconAnchor: [17, 17],
@@ -1018,7 +1760,6 @@ window.addEventListener('load', () => map.invalidateSize());
     arrowLayer = L.layerGroup().addTo(map);
     markers = [];
 
-    // วาดเฉพาะช่วงที่คำนวณเส้นทางตามโครงข่ายถนนได้สำเร็จเท่านั้น (ห้ามลากเส้นตรงเชื่อมเอง)
     route.segments.forEach(seg => {
       if (!seg.ok || !seg.coords || seg.coords.length < 2) return;
       L.polyline(seg.coords, {
@@ -1035,7 +1776,6 @@ window.addEventListener('load', () => map.invalidateSize());
       );
     });
 
-    // หมุดตำแหน่งกล้องต้นฉบับตามพิกัด LAT/LON จริง
     route.pts.forEach(p => {
       const m = L.marker([p.row.lat, p.row.lon], { icon: mkPin(p.n), pane: 'rtPane', zIndexOffset: p.n });
       m.bindPopup(() => ppHtml(p), { maxWidth: 340, minWidth: 260, autoPanPadding: [30, 30] });
@@ -1048,14 +1788,11 @@ window.addEventListener('load', () => map.invalidateSize());
     map.on('zoomend', drawArrows);
   }
 
-  // ลูกศรบอกทิศทางตามแนวเส้นถนนของแต่ละช่วง (คำนวณมุมตามหน้าจอ จึงคำนวณใหม่เมื่อซูม)
   function drawArrows() {
     if (!route || !arrowLayer) return;
     arrowLayer.clearLayers();
     for (const seg of route.segments) {
       if (!seg.ok || !seg.coords || seg.coords.length < 2) continue;
-
-      // คำนวณความยาวรวมบนหน้าจอเพื่อวางลูกศรตามแนวถนน
       const ptsPx = seg.coords.map(ll => map.latLngToContainerPoint(ll));
       let totalPx = 0;
       const lens = [];
@@ -1101,9 +1838,7 @@ window.addEventListener('load', () => map.invalidateSize());
     if (!route || !route.pts.length) return;
     const allLatLngs = route.pts.map(p => [p.row.lat, p.row.lon]);
     for (const seg of route.segments) {
-      if (seg.ok && seg.coords && seg.coords.length) {
-        allLatLngs.push(...seg.coords);
-      }
+      if (seg.ok && seg.coords && seg.coords.length) allLatLngs.push(...seg.coords);
     }
     const b = L.latLngBounds(allLatLngs);
     if (route.pts.length === 1 || !b.isValid() || b.getNorthEast().equals(b.getSouthWest()))
@@ -1111,7 +1846,6 @@ window.addEventListener('load', () => map.invalidateSize());
     else map.fitBounds(b, { padding: [70, 70], maxZoom: 17 });
   }
 
-  /* ----- ตาราง ----- */
   function renderTable(skipped) {
     const html = route.pts.map(p => `<tr data-n="${p.n}">
       <td><span class="rt-num">${p.n}</span></td>
@@ -1137,7 +1871,6 @@ window.addEventListener('load', () => map.invalidateSize());
     setTimeout(() => markers[n - 1] && markers[n - 1].openPopup(), 900);
   });
 
-  /* ----- ล้างเส้นทาง (เฉพาะส่วนของโมดูลนี้) ----- */
   function clearRoute(silent) {
     if (activeController && !silent) {
       activeController.abort();
@@ -1164,7 +1897,7 @@ window.addEventListener('load', () => map.invalidateSize());
 })();
 </script>
 
-<!-- ปรับ Layout โหมดวิเคราะห์เส้นทาง (แยกจากระบบสร้างเส้นทาง — ไม่แตะตรรกะเดิม) -->
+<!-- ปรับ Layout โหมดวิเคราะห์เส้นทาง -->
 <script>
 (function(){
   'use strict';
@@ -1185,12 +1918,2110 @@ window.addEventListener('load', () => map.invalidateSize());
     resizeMap();
   }
   tg.addEventListener('change',apply);
-  // ปุ่มวิเคราะห์ / ล้าง / ดูทั้งหมด: ให้แผนที่ปรับขนาดใหม่หลังตารางเส้นทางเปลี่ยน
   ['rtGo','rtClear','rtFit'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{
     if(tg.checked){ document.body.classList.add('rt-mode'); measure(); resizeMap(); }
   }));
   window.addEventListener('resize',()=>{ if(tg.checked){ measure(); resizeMap(); } });
   window.addEventListener('orientationchange',()=>{ if(tg.checked){ measure(); resizeMap(); } });
+})();
+</script>
+
+<!-- =====================================================================
+     UPGRADE CORE ENGINE: MULTI-VEHICLE ROUTE CORRELATION & INVESTIGATION INTELLIGENCE
+     ===================================================================== -->
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 1. STATE & DATA ARCHITECTURE (3-TIER SEPARATION) ---------- */
+  const STATE = {
+    sourceFiles: [],         // [{ id, name, size, signature, importedAt, enabled, sheetName, totalRows, validRows, invalidRows, dupRows, plates:Set, minDate, maxDate, status, records:[] }]
+    normalizedRecords: [],   // Active unified records from enabled files (filtered by Case scope)
+    indexes: {
+      byPlate: new Map(),
+      byCamera: new Map(),
+      bySpot: new Map(),
+      byRecordId: new Map()
+    },
+    relationships: [],       // Computed pairs
+    anomalies: [],           // Computed deviations
+    hotspots: [],            // Multi-vehicle hotspots
+    advFiltered: [],
+    batchAbort: false,
+    cases: [],
+    activeCaseId: 'default',
+    overlapMap: null,
+    overlapLayers: {}
+  };
+
+  const DOW_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+  /* ---------- 2. GEOSPATIAL & MATH UTILITIES ---------- */
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    if (!Number.isFinite(lat1) || !Number.isFinite(lon1) || !Number.isFinite(lat2) || !Number.isFinite(lon2)) return 0;
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function formatDurationMin(mins) {
+    if (!Number.isFinite(mins)) return '—';
+    const abs = Math.abs(Math.round(mins));
+    if (abs < 60) return `${abs} นาที`;
+    const h = Math.floor(abs / 60);
+    const m = abs % 60;
+    return m ? `${h} ชม. ${m} นาที` : `${h} ชม.`;
+  }
+
+  function bearingDeg(lat1, lon1, lat2, lon2) {
+    const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+    const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+      Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
+    return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+  }
+
+  function compassDir(deg) {
+    const dirs = ['N (เหนือ)', 'NE (ตะวันออกเฉียงเหนือ)', 'E (ตะวันออก)', 'SE (ตะวันออกเฉียงใต้)', 'S (ใต้)', 'SW (ตะวันตกเฉียงใต้)', 'W (ตะวันตก)', 'NW (ตะวันตกเฉียงเหนือ)'];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  /* ---------- 3. CASE WORKSPACE PERSISTENCE ---------- */
+  function loadCases() {
+    try {
+      const raw = localStorage.getItem('CSD3_MVI_CASES_V1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) {
+          STATE.cases = parsed;
+          STATE.activeCaseId = localStorage.getItem('CSD3_MVI_ACTIVE_CASE') || parsed[0].id;
+          return;
+        }
+      }
+    } catch (_) {}
+    STATE.cases = [{
+      id: 'default',
+      name: 'คดีทั่วไป (Default Investigation Workspace)',
+      createdAt: new Date().toISOString(),
+      targetPlates: [],
+      allowedFileIds: null, // null = all enabled files
+      notes: '',
+      savedItems: []
+    }];
+    STATE.activeCaseId = 'default';
+  }
+
+  function saveCases() {
+    try {
+      localStorage.setItem('CSD3_MVI_CASES_V1', JSON.stringify(STATE.cases));
+      localStorage.setItem('CSD3_MVI_ACTIVE_CASE', STATE.activeCaseId);
+    } catch (_) {}
+    updateCaseBar();
+  }
+
+  function getActiveCase() {
+    return STATE.cases.find(c => c.id === STATE.activeCaseId) || STATE.cases[0];
+  }
+
+  function updateCaseBar() {
+    const c = getActiveCase();
+    $('barCaseName').textContent = c ? c.name : 'Default';
+    const activeFiles = getEffectiveFiles();
+    $('barActiveFiles').textContent = `${activeFiles.length} / ${STATE.sourceFiles.length} ไฟล์`;
+    $('barTotalRows').textContent = `${STATE.normalizedRecords.length.toLocaleString()} รายการ`;
+    $('barTotalPlates').textContent = `${STATE.indexes.byPlate.size.toLocaleString()} ทะเบียน`;
+    $('hdrFileCount').textContent = STATE.sourceFiles.length;
+    $('navFileBadge').textContent = STATE.sourceFiles.length;
+  }
+
+  /* ---------- 4. MULTI-FILE BATCH IMPORT & INDEXING ENGINE ---------- */
+  function getEffectiveFiles() {
+    const c = getActiveCase();
+    return STATE.sourceFiles.filter(f => {
+      if (!f.enabled) return false;
+      if (c && Array.isArray(c.allowedFileIds)) return c.allowedFileIds.includes(f.id);
+      return true;
+    });
+  }
+
+  function rebuildUnifiedDataset() {
+    const activeFiles = getEffectiveFiles();
+    const globalDupSet = new Set();
+    const unified = [];
+    let seqId = 1;
+
+    for (const f of activeFiles) {
+      for (const r of f.records) {
+        const crossDup = globalDupSet.has(r.dupKey);
+        globalDupSet.add(r.dupKey);
+        const clone = Object.assign({}, r, {
+          id: seqId++,
+          isDup: r.isDup || crossDup,
+          crossFileDup: crossDup
+        });
+        unified.push(clone);
+      }
+    }
+
+    STATE.normalizedRecords = unified;
+
+    // Build High-Speed Indexes
+    const byPlate = new Map();
+    const byCamera = new Map();
+    const bySpot = new Map();
+    const byRecordId = new Map();
+
+    for (const r of unified) {
+      byRecordId.set(r.recordId, r);
+      if (!byPlate.has(r.plate)) byPlate.set(r.plate, []);
+      byPlate.get(r.plate).push(r);
+
+      if (!byCamera.has(r.camera)) byCamera.set(r.camera, []);
+      byCamera.get(r.camera).push(r);
+
+      if (r.valid) {
+        if (!bySpot.has(r.key)) bySpot.set(r.key, []);
+        bySpot.get(r.key).push(r);
+      }
+    }
+
+    for (const arr of byPlate.values()) {
+      arr.sort((a, b) => (a.date || 0) - (b.date || 0) || a.id - b.id);
+    }
+
+    STATE.indexes = { byPlate, byCamera, bySpot, byRecordId };
+
+    // Sync seamlessly with original dashboard
+    allRows = unified;
+    const label = activeFiles.length === 1
+      ? activeFiles[0].name
+      : activeFiles.length > 1
+        ? `รวมข้อมูล ${activeFiles.length} ไฟล์`
+        : 'ไม่มีไฟล์ที่เปิดใช้งาน';
+    syncPlateDropdownAndStatus(label, 0);
+
+    populateAllPlateSelectors();
+    renderFileManagerTable();
+    renderCaseWorkspace();
+    updateCaseBar();
+  }
+
+  async function importFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    STATE.batchAbort = false;
+    const prog = $('mviBatchProg');
+    const bar = $('mviBatchBar');
+    const statusEl = $('mviBatchStatus');
+    const cancelBtn = $('mviCancelBatch');
+
+    prog.classList.add('on');
+    cancelBtn.style.display = 'inline-flex';
+    bar.style.width = '5%';
+
+    let importedCount = 0;
+    for (let idx = 0; idx < fileList.length; idx++) {
+      if (STATE.batchAbort) {
+        statusEl.textContent = `⏹ ยกเลิกการประมวลผลแล้ว (นำเข้าสำเร็จ ${importedCount} ไฟล์)`;
+        break;
+      }
+      const file = fileList[idx];
+      const pct = Math.round(((idx) / fileList.length) * 100);
+      bar.style.width = `${Math.max(10, pct)}%`;
+      statusEl.textContent = `⏳ กำลังประมวลผลไฟล์ (${idx + 1}/${fileList.length}): ${file.name}…`;
+      $('status').textContent = statusEl.textContent;
+
+      // Yield to main thread to prevent UI freeze on large batches
+      await new Promise(r => setTimeout(r, 15));
+
+      const signature = `${file.name}_${file.size}_${file.lastModified}`;
+      const existingDupFile = STATE.sourceFiles.find(f => f.signature === signature);
+      if (existingDupFile) {
+        const proceed = confirm(`⚠️ พบไฟล์ซ้ำ: "${file.name}" ถูกนำเข้าไว้แล้วในระบบ\nต้องการนำเข้าซ้ำอีกครั้งหรือไม่?`);
+        if (!proceed) continue;
+      }
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sheetName = wb.SheetNames[0];
+        const sheet = wb.Sheets[sheetName];
+        const rawJson = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+        if (!rawJson.length) throw new Error('ไม่พบข้อมูลในชีตแรก');
+
+        const fileId = 'FILE_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const importedAt = new Date();
+        const { rows } = processRows(rawJson, file.name, {
+          fileId,
+          sheetName,
+          importedAt,
+          skipGlobalAssign: true
+        });
+
+        const validRows = rows.filter(r => r.valid).length;
+        const invalidRows = rows.length - validRows;
+        const dupRows = rows.filter(r => r.isDup).length;
+        const plates = new Set(rows.map(r => r.plate));
+        const dates = rows.map(r => r.date).filter(Boolean).sort((a, b) => a - b);
+
+        STATE.sourceFiles.push({
+          id: fileId,
+          name: file.name,
+          size: file.size,
+          signature,
+          importedAt,
+          enabled: true,
+          sheetName,
+          totalRows: rows.length,
+          validRows,
+          invalidRows,
+          dupRows,
+          plates,
+          minDate: dates[0] || null,
+          maxDate: dates[dates.length - 1] || null,
+          status: invalidRows > 0 ? `สำเร็จ (พบข้อมูลไม่สมบูรณ์ ${invalidRows})` : 'พร้อมใช้งาน',
+          records: rows
+        });
+
+        // If active case restricts files, automatically allow newly imported file into active case
+        const activeCase = getActiveCase();
+        if (activeCase && Array.isArray(activeCase.allowedFileIds)) {
+          activeCase.allowedFileIds.push(fileId);
+          saveCases();
+        }
+
+        importedCount++;
+      } catch (err) {
+        STATE.sourceFiles.push({
+          id: 'ERR_' + Date.now() + '_' + idx,
+          name: file.name,
+          size: file.size,
+          signature,
+          importedAt: new Date(),
+          enabled: false,
+          sheetName: '—',
+          totalRows: 0,
+          validRows: 0,
+          invalidRows: 0,
+          dupRows: 0,
+          plates: new Set(),
+          minDate: null,
+          maxDate: null,
+          status: 'ผิดพลาด: ' + err.message,
+          records: []
+        });
+      }
+    }
+
+    bar.style.width = '100%';
+    cancelBtn.style.display = 'none';
+    if (!STATE.batchAbort) {
+      statusEl.textContent = `✅ นำเข้าเสร็จสิ้น ${importedCount} ไฟล์ | รวมชุดข้อมูลกลาง ${STATE.sourceFiles.reduce((s, f) => s + (f.enabled ? f.totalRows : 0), 0).toLocaleString()} รายการ`;
+    }
+    setTimeout(() => { prog.classList.remove('on'); }, 1800);
+
+    rebuildUnifiedDataset();
+  }
+
+  function renderFileManagerTable() {
+    const tbody = $('mfTableBody');
+    let totValid = 0, totInvalid = 0, totDup = 0;
+    const allPlates = new Set();
+
+    for (const f of STATE.sourceFiles) {
+      totValid += f.validRows;
+      totInvalid += f.invalidRows;
+      totDup += f.dupRows;
+      f.plates.forEach(p => allPlates.add(p));
+    }
+
+    $('mfTotalFiles').textContent = STATE.sourceFiles.length.toLocaleString();
+    $('mfValidRows').textContent = totValid.toLocaleString();
+    $('mfInvalidDup').textContent = `${totInvalid.toLocaleString()} / ${totDup.toLocaleString()}`;
+    $('mfUniquePlates').textContent = allPlates.size.toLocaleString();
+
+    if (!STATE.sourceFiles.length) {
+      tbody.innerHTML = '<tr><td colspan="7">ยังไม่มีไฟล์ในระบบ — กรุณานำเข้าไฟล์ Excel หรือ CSV</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = STATE.sourceFiles.map(f => {
+      const range = (f.minDate && f.maxDate) ? `${fmtDate(f.minDate)} – ${fmtDate(f.maxDate)}` : 'ไม่ระบุวันที่';
+      const stPill = f.status.startsWith('ผิดพลาด')
+        ? `<span class="pill warn">${esc(f.status)}</span>`
+        : f.invalidRows > 0
+          ? `<span class="pill low">${esc(f.status)}</span>`
+          : `<span class="pill high">${esc(f.status)}</span>`;
+
+      return `<tr>
+        <td><input type="checkbox" ${f.enabled ? 'checked' : ''} onchange="MVI.toggleFile('${f.id}', this.checked)"></td>
+        <td><strong>${esc(f.name)}</strong><br><small class="muted">Sheet: ${esc(f.sheetName)} · นำเข้า ${fmtTime(f.importedAt)}</small></td>
+        <td><strong style="color:var(--accent)">${f.validRows.toLocaleString()}</strong> / ${f.totalRows.toLocaleString()} <small class="muted">(ซ้ำ ${f.dupRows})</small></td>
+        <td>${f.plates.size.toLocaleString()} คัน</td>
+        <td>${range}</td>
+        <td>${stPill}</td>
+        <td>
+          <button class="btn ghost sm" onclick="MVI.inspectFileSample('${f.id}')">🔍 ดูข้อมูล</button>
+          <button class="btn danger sm" onclick="MVI.removeFile('${f.id}')">ลบ</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  /* ---------- 5. MULTI-VEHICLE ROUTE SEGMENT & SIMILARITY ENGINE ---------- */
+  function getCleanVehicleSequence(plate, startDate = '', endDate = '') {
+    const raw = STATE.indexes.byPlate.get(plate) || [];
+    const seq = [];
+    for (const r of raw) {
+      if (r.isDup || !r.valid || !r.date) continue;
+      const dk = dayKey(r.date);
+      if (startDate && dk < startDate) continue;
+      if (endDate && dk > endDate) continue;
+      // Collapse consecutive duplicate hits at exact same camera within 2 minutes
+      const prev = seq[seq.length - 1];
+      if (prev && prev.camera === r.camera && Math.abs(r.date - prev.date) < 120000) continue;
+      seq.push(r);
+    }
+    return seq;
+  }
+
+  function computeTotalRouteKm(seq) {
+    let km = 0;
+    for (let i = 0; i < seq.length - 1; i++) {
+      km += haversineKm(seq[i].lat, seq[i].lon, seq[i + 1].lat, seq[i + 1].lon);
+    }
+    return km;
+  }
+
+  /**
+   * วิเคราะห์ความสัมพันธ์เชิงลึกของรถ 2 คัน:
+   * - Route Segment Matching (ช่วงกล้องต่อเนื่องร่วมกัน, จุดเริ่มต้น/สิ้นสุดร่วม, จุดแยก, จุดบรรจบ)
+   * - Time-Based Correlation (เวลาผ่านกล้องเดียวกัน, ความต่างเวลา, ความเร็วเฉลี่ย)
+   * - 7-Factor Route Similarity Score
+   */
+  function analyzeVehiclePair(plateA, plateB, options = {}) {
+    const tolMin = Number(options.toleranceMin) || 15;
+    const startDate = options.startDate || '';
+    const endDate = options.endDate || '';
+
+    const seqA = getCleanVehicleSequence(plateA, startDate, endDate);
+    const seqB = getCleanVehicleSequence(plateB, startDate, endDate);
+
+    if (!seqA.length || !seqB.length) {
+      return null;
+    }
+
+    const camsA = seqA.map(r => r.camera);
+    const camsB = seqB.map(r => r.camera);
+    const setA = new Set(camsA);
+    const setB = new Set(camsB);
+    const commonCamNames = [...setA].filter(c => setB.has(c));
+
+    // 1) Consecutive Shared Route Segments (ช่วงเส้นทางต่อเนื่องที่ใช้ร่วมกัน)
+    // จับคู่จุดที่ผ่านกล้องเดียวกันและเรียงลำดับสอดคล้องกัน
+    const matchedPairs = [];
+    const usedB = new Set();
+
+    // First pass: prioritize closest in time within tolerance, then same day, then order
+    for (let i = 0; i < seqA.length; i++) {
+      const a = seqA[i];
+      let bestIdx = -1;
+      let bestDiff = Infinity;
+      for (let j = 0; j < seqB.length; j++) {
+        if (usedB.has(j)) continue;
+        if (seqB[j].camera !== a.camera) continue;
+        const diffMin = Math.abs(seqB[j].date - a.date) / 60000;
+        if (diffMin < bestDiff) {
+          bestDiff = diffMin;
+          bestIdx = j;
+        }
+      }
+      if (bestIdx !== -1) {
+        usedB.add(bestIdx);
+        matchedPairs.push({
+          idxA: i,
+          idxB: bestIdx,
+          recA: a,
+          recB: seqB[bestIdx],
+          diffMin: (seqB[bestIdx].date - a.date) / 60000,
+          absDiffMin: bestDiff,
+          sameDay: dayKey(a.date) === dayKey(seqB[bestIdx].date),
+          withinTolerance: bestDiff <= tolMin
+        });
+      }
+    }
+
+    matchedPairs.sort((x, y) => x.idxA - y.idxA);
+
+    // Group matchedPairs into contiguous Route Segments (ช่วงร่วมต่อเนื่อง)
+    const segments = [];
+    let curSeg = null;
+    for (let k = 0; k < matchedPairs.length; k++) {
+      const m = matchedPairs[k];
+      if (!curSeg) {
+        curSeg = {
+          items: [m],
+          startCam: m.recA.camera,
+          endCam: m.recA.camera,
+          divergeAfterA: null,
+          divergeAfterB: null,
+          rejoinFromPrev: false
+        };
+      } else {
+        const prev = curSeg.items[curSeg.items.length - 1];
+        // Contiguous if sequential in A and moving forward in B (allow at most 1 intermediate uncaptured camera)
+        const stepA = m.idxA - prev.idxA;
+        const stepB = m.idxB - prev.idxB;
+        if (stepA >= 1 && stepA <= 2 && stepB >= 1 && stepB <= 2) {
+          curSeg.items.push(m);
+          curSeg.endCam = m.recA.camera;
+        } else {
+          // Record divergence & rejoin
+          curSeg.divergeAfterA = seqA[prev.idxA + 1]?.camera || null;
+          curSeg.divergeAfterB = seqB[prev.idxB + 1]?.camera || null;
+          segments.push(curSeg);
+          curSeg = {
+            items: [m],
+            startCam: m.recA.camera,
+            endCam: m.recA.camera,
+            divergeAfterA: null,
+            divergeAfterB: null,
+            rejoinFromPrev: true
+          };
+        }
+      }
+    }
+    if (curSeg) {
+      const last = curSeg.items[curSeg.items.length - 1];
+      curSeg.divergeAfterA = seqA[last.idxA + 1]?.camera || null;
+      curSeg.divergeAfterB = seqB[last.idxB + 1]?.camera || null;
+      segments.push(curSeg);
+    }
+
+    // Calculate Shared Distance across segments
+    let sharedKm = 0;
+    for (const seg of segments) {
+      let segKm = 0;
+      for (let i = 0; i < seg.items.length - 1; i++) {
+        const p1 = seg.items[i].recA;
+        const p2 = seg.items[i + 1].recA;
+        segKm += haversineKm(p1.lat, p1.lon, p2.lat, p2.lon);
+      }
+      seg.distanceKm = segKm;
+      sharedKm += segKm;
+    }
+
+    const totalKmA = computeTotalRouteKm(seqA);
+    const totalKmB = computeTotalRouteKm(seqB);
+    const maxTotalKm = Math.max(totalKmA, totalKmB, 0.001);
+    const sharedDistRatio = Math.min(1, sharedKm / maxTotalKm);
+
+    // 7-Factor Similarity Calculation (Transparent & Auditable)
+    const unionCams = new Set([...setA, ...setB]).size || 1;
+    const f1_jaccardCam = commonCamNames.length / unionCams; // 1. Common cameras ratio
+    const maxChain = segments.reduce((mx, s) => Math.max(mx, s.items.length), 0);
+    const f2_sequenceOrder = Math.min(1, maxChain / Math.max(Math.min(seqA.length, seqB.length), 1)); // 2. Sequence order
+    const f3_sharedDistNorm = Math.min(1, sharedKm / 50); // 3. Absolute shared distance (scaled 50km)
+    const f4_distProportion = sharedDistRatio; // 4. Proportion of shared route
+    const syncMatches = matchedPairs.filter(m => m.withinTolerance);
+    const f5_timeSyncRatio = matchedPairs.length ? (syncMatches.length / matchedPairs.length) : 0; // 5. Time window alignment
+
+    // 6. Direction alignment
+    let f6_direction = 0;
+    if (seqA.length >= 2 && seqB.length >= 2) {
+      const bA = bearingDeg(seqA[0].lat, seqA[0].lon, seqA[seqA.length - 1].lat, seqA[seqA.length - 1].lon);
+      const bB = bearingDeg(seqB[0].lat, seqB[0].lon, seqB[seqB.length - 1].lat, seqB[seqB.length - 1].lon);
+      const angleDiff = Math.abs(((bA - bB + 540) % 360) - 180);
+      f6_direction = Math.max(0, 1 - angleDiff / 180);
+    } else if (commonCamNames.length > 0) {
+      f6_direction = 0.5;
+    }
+
+    // 7. Time delta closeness among matched cameras
+    const avgAbsDiffMin = matchedPairs.length
+      ? matchedPairs.reduce((s, m) => s + m.absDiffMin, 0) / matchedPairs.length
+      : Infinity;
+    const f7_timeCloseness = Number.isFinite(avgAbsDiffMin)
+      ? Math.max(0, 1 - Math.min(avgAbsDiffMin, 180) / 180)
+      : 0;
+
+    // Weighted Score (0 - 100%)
+    let score = Math.round(
+      (f1_jaccardCam * 22) +
+      (f2_sequenceOrder * 23) +
+      (f3_sharedDistNorm * 10) +
+      (f4_distProportion * 15) +
+      (f5_timeSyncRatio * 15) +
+      (f6_direction * 7) +
+      (f7_timeCloseness * 8)
+    );
+
+    // Analytical Safeguard Rule 17.3: Single camera match alone cannot be HIGH SIMILARITY
+    if (commonCamNames.length < 2 && score > 38) {
+      score = 38;
+    }
+
+    let level = 'NO SIGNIFICANT MATCH';
+    let levelClass = 'none';
+    if (score >= 70 && commonCamNames.length >= 2) {
+      level = 'HIGH SIMILARITY';
+      levelClass = 'high';
+    } else if (score >= 45 && commonCamNames.length >= 2) {
+      level = 'MODERATE SIMILARITY';
+      levelClass = 'mod';
+    } else if (score >= 20 || commonCamNames.length >= 1) {
+      level = 'LOW SIMILARITY';
+      levelClass = 'low';
+    }
+
+    // Relationship classification (distinguishing same corridor different day vs synchronized travel)
+    let relationshipLabel = 'ไม่พบความสอดคล้องที่มีนัยสำคัญ';
+    if (syncMatches.length >= 2 && maxChain >= 2) {
+      relationshipLabel = `เดินทางร่วมช่วงเวลาใกล้เคียงกัน (${syncMatches.length} กล้อง ภายใน ${tolMin} นาที)`;
+    } else if (matchedPairs.some(m => m.sameDay) && maxChain >= 2) {
+      relationshipLabel = `ใช้เส้นทางร่วมกันในวันเดียวกัน (เวลาห่างเฉลี่ย ${formatDurationMin(avgAbsDiffMin)})`;
+    } else if (maxChain >= 2) {
+      relationshipLabel = `ใช้แนวเส้นทางเดียวกันคนละวัน/คนละช่วงเวลา (${maxChain} กล้องต่อเนื่อง)`;
+    } else if (syncMatches.length === 1) {
+      relationshipLabel = `ผ่านกล้องเดียวกัน 1 จุดในช่วงเวลาใกล้เคียงกัน (ต้องตรวจสอบเพิ่ม)`;
+    } else if (commonCamNames.length === 1) {
+      relationshipLabel = `ผ่านกล้องเดียวกันเพียง 1 จุดคนละเวลา`;
+    }
+
+    return {
+      plateA,
+      plateB,
+      seqA,
+      seqB,
+      commonCamNames,
+      matchedPairs,
+      syncMatches,
+      segments,
+      sharedKm,
+      totalKmA,
+      totalKmB,
+      sharedDistRatio,
+      avgAbsDiffMin,
+      score,
+      level,
+      levelClass,
+      relationshipLabel,
+      tolMin,
+      factors: {
+        f1_jaccardCam, f2_sequenceOrder, f3_sharedDistNorm,
+        f4_distProportion, f5_timeSyncRatio, f6_direction, f7_timeCloseness
+      }
+    };
+  }
+
+  /* ---------- 6. RENDER MULTI-VEHICLE COMPARISON VIEW ---------- */
+  function runComparisonUI() {
+    const pA = $('cmpPlateA').value;
+    const pB = $('cmpPlateB').value;
+    if (!pA || !pB) { alert('กรุณาเลือกรถ A และรถ B'); return; }
+    if (pA === pB) { alert('กรุณาเลือกรถ 2 คันที่แตกต่างกัน'); return; }
+
+    const tolVal = $('cmpTolerance').value;
+    const tolMin = tolVal === 'custom' ? (Number($('cmpCustomTol').value) || 15) : Number(tolVal);
+    const startDate = $('cmpStart').value;
+    const endDate = $('cmpEnd').value;
+
+    const res = analyzeVehiclePair(pA, pB, { toleranceMin: tolMin, startDate, endDate });
+    const area = $('cmpResultsArea');
+    if (!res) {
+      alert('ไม่พบข้อมูลการผ่านกล้องของรถที่เลือกในช่วงเวลาดังกล่าว');
+      area.style.display = 'none';
+      return;
+    }
+
+    area.style.display = 'flex';
+    // Sync selectors with Overlap Map
+    $('ovPlateA').value = pA;
+    $('ovPlateB').value = pB;
+    $('ovStart').value = startDate;
+    $('ovEnd').value = endDate;
+
+    // 1. Summary & Similarity Card
+    const f = res.factors;
+    $('cmpSummaryCard').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 style="margin:0">ผลการเปรียบเทียบ: <span style="color:var(--blue)">${esc(pA)}</span> vs <span style="color:var(--orange)">${esc(pB)}</span></h2>
+            <span class="pill ${res.levelClass}">${res.level} (${res.score}%)</span>
+          </div>
+          <p style="margin:6px 0 0;font-size:13.5px"><strong>ข้อสรุปเบื้องต้น:</strong> ${esc(res.relationshipLabel)}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" onclick="MVI.pinToCase('pair', '${esc(pA)}', '${esc(pB)}')">📌 บันทึกลงคดี</button>
+          <button class="btn ghost sm" onclick="MVI.sendToTimeline(['${esc(pA)}','${esc(pB)}'])">⏱️ เปิดใน Timeline</button>
+        </div>
+      </div>
+
+      <div class="mvi-grid4" style="margin-top:12px">
+        <div class="mvi-stat"><span>กล้องที่ผ่านร่วมกัน</span><strong>${res.commonCamNames.length} กล้อง</strong><small class="muted">จับคู่ได้ ${res.matchedPairs.length} จุด</small></div>
+        <div class="mvi-stat"><span>ระยะทางช่วงร่วม (ประมาณ)</span><strong>${res.sharedKm.toFixed(2)} กม.</strong><small class="muted">สัดส่วน ${(res.sharedDistRatio * 100).toFixed(1)}% ของเส้นทาง</small></div>
+        <div class="mvi-stat"><span>ความต่างเวลาเฉลี่ย</span><strong>${formatDurationMin(res.avgAbsDiffMin)}</strong><small class="muted">ในเกณฑ์ ${res.tolMin} นาที: ${res.syncMatches.length} จุด</small></div>
+        <div class="mvi-stat"><span>จุดตรวจทั้งหมด (A / B)</span><strong>${res.seqA.length} / ${res.seqB.length}</strong><small class="muted">ระยะรวม ${res.totalKmA.toFixed(1)} / ${res.totalKmB.toFixed(1)} กม.</small></div>
+      </div>
+
+      <details style="margin-top:12px;background:#0a1426;padding:10px 12px;border-radius:10px;border:1px solid var(--line)">
+        <summary style="cursor:pointer;font-weight:600;color:var(--accent)">📐 หลักฐานและวิธีคำนวณคะแนนความคล้ายคลึง 7 ปัจจัย (คลิกดูรายละเอียด)</summary>
+        <div class="mvi-grid3" style="margin-top:8px;font-size:12.5px">
+          <div>1. สัดส่วนจุดตรวจร่วม (Jaccard): <b>${(f.f1_jaccardCam * 100).toFixed(1)}%</b> (น้ำหนัก 22%)</div>
+          <div>2. ความต่อเนื่องลำดับกล้อง: <b>${(f.f2_sequenceOrder * 100).toFixed(1)}%</b> (น้ำหนัก 23%)</div>
+          <div>3. ระยะทางเส้นทางร่วม: <b>${res.sharedKm.toFixed(2)} กม.</b> (น้ำหนัก 10%)</div>
+          <div>4. สัดส่วนระยะทางร่วม: <b>${(f.f4_distProportion * 100).toFixed(1)}%</b> (น้ำหนัก 15%)</div>
+          <div>5. ความสอดคล้องช่วงเวลา: <b>${(f.f5_timeSyncRatio * 100).toFixed(1)}%</b> (น้ำหนัก 15%)</div>
+          <div>6. ทิศทางการเดินทาง: <b>${(f.f6_direction * 100).toFixed(1)}%</b> (น้ำหนัก 7%)</div>
+          <div>7. ความใกล้ชิดของเวลา ($\Delta t$): <b>${(f.f7_timeCloseness * 100).toFixed(1)}%</b> (น้ำหนัก 8%)</div>
+        </div>
+        <p class="muted" style="margin:8px 0 0">⚠️ หมายเหตุความถูกต้อง: คะแนนความคล้ายคลึงเป็นดัชนีชี้วัดความสอดคล้องของข้อมูลกล้องเท่านั้น ไม่ใช่ข้อสรุปว่ารถทั้งสองคันเดินทางร่วมกันหรือมีความเชื่อมโยงเชิงบุคคล</p>
+      </details>
+    `;
+
+    // 2. Route Segment Matching
+    if (!res.segments.length) {
+      $('cmpSegmentsBody').innerHTML = '<p class="muted">ไม่พบช่วงเส้นทางที่ผ่านกล้องร่วมกัน</p>';
+    } else {
+      $('cmpSegmentsBody').innerHTML = res.segments.map((seg, idx) => {
+        const first = seg.items[0];
+        const last = seg.items[seg.items.length - 1];
+        const nodesHtml = seg.items.map(m =>
+          `<span class="seg-node shared" title="A: ${fmtFull(m.recA.date)} | B: ${fmtFull(m.recB.date)}">
+            ${esc(m.recA.camera)}<br><small style="color:var(--muted)">A ${fmtTime(m.recA.date)} | B ${fmtTime(m.recB.date)}</small>
+          </span>`
+        ).join('<span class="seg-arrow">→</span>');
+
+        const divergeHtml = (seg.divergeAfterA || seg.divergeAfterB)
+          ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+              ${seg.divergeAfterA ? `<span class="seg-node diverge">🔀 รถ A แยกไป: ${esc(seg.divergeAfterA)}</span>` : ''}
+              ${seg.divergeAfterB ? `<span class="seg-node diverge">🔀 รถ B แยกไป: ${esc(seg.divergeAfterB)}</span>` : ''}
+            </div>`
+          : '';
+
+        return `<div style="padding:12px;background:#0a1426;border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <strong>ช่วงร่วมที่ ${idx + 1} ${seg.rejoinFromPrev ? '<span class="pill low">🔄 เส้นทางกลับมาบรรจบกัน</span>' : ''}</strong>
+            <span class="muted">เริ่มต้น: <b>${esc(seg.startCam)}</b> → สิ้นสุด: <b>${esc(seg.endCam)}</b> | จำนวน ${seg.items.length} กล้อง | ระยะทาง ~${seg.distanceKm.toFixed(2)} กม. | วันที่ ${fmtDate(first.recA.date)}</span>
+          </div>
+          <div class="seg-flow">${nodesHtml}</div>
+          ${divergeHtml}
+        </div>`;
+      }).join('');
+    }
+
+    // 3. Time-Based Correlation Table
+    $('cmpTimeTable').innerHTML = res.matchedPairs.length ? res.matchedPairs.map((m, idx) => {
+      const prev = idx > 0 ? res.matchedPairs[idx - 1] : null;
+      let dtA = '—', dtB = '—', spdTxt = '—';
+      if (prev) {
+        const minA = (m.recA.date - prev.recA.date) / 60000;
+        const minB = (m.recB.date - prev.recB.date) / 60000;
+        dtA = formatDurationMin(minA);
+        dtB = formatDurationMin(minB);
+        const km = haversineKm(prev.recA.lat, prev.recA.lon, m.recA.lat, m.recA.lon);
+        if (km > 0.2 && minA > 0 && minB > 0) {
+          const spdA = (km / (minA / 60)).toFixed(0);
+          const spdB = (km / (minB / 60)).toFixed(0);
+          spdTxt = `${spdA} / ${spdB} กม./ชม.`;
+        }
+      }
+      const badge = m.withinTolerance
+        ? `<span class="pill high">สอดคล้อง (≤${res.tolMin} นาที)</span>`
+        : m.sameDay
+          ? `<span class="pill low">วันเดียวกัน (ห่าง ${formatDurationMin(m.absDiffMin)})</span>`
+          : `<span class="pill none">คนละวัน (${fmtDate(m.recA.date)} vs ${fmtDate(m.recB.date)})</span>`;
+
+      return `<tr>
+        <td><strong>${esc(m.recA.camera)}</strong></td>
+        <td>${fmtFull(m.recA.date)}</td>
+        <td>${fmtFull(m.recB.date)}</td>
+        <td><strong>${formatDurationMin(m.absDiffMin)}</strong></td>
+        <td>${dtA} / ${dtB}</td>
+        <td>${spdTxt}</td>
+        <td>${badge}</td>
+        <td><button class="btn ghost sm" onclick="MVI.inspectRecords(['${m.recA.recordId}','${m.recB.recordId}'])">🔍 หลักฐาน</button></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8">ไม่พบกล้องที่ผ่านร่วมกัน</td></tr>';
+
+    // 4. Other vehicles appearing on same common cameras
+    const commonSet = new Set(res.commonCamNames);
+    const otherMap = new Map();
+    for (const r of STATE.normalizedRecords) {
+      if (r.isDup || r.plate === pA || r.plate === pB || !commonSet.has(r.camera)) continue;
+      if (!otherMap.has(r.plate)) otherMap.set(r.plate, { plate: r.plate, cams: new Set(), nearTimeCount: 0 });
+      const entry = otherMap.get(r.plate);
+      entry.cams.add(r.camera);
+      // Check if near any matched pair in time
+      for (const m of res.matchedPairs) {
+        if (m.recA.camera === r.camera && r.date && Math.abs(r.date - m.recA.date) / 60000 <= res.tolMin) {
+          entry.nearTimeCount++;
+          break;
+        }
+      }
+    }
+    const others = [...otherMap.values()]
+      .filter(o => o.cams.size >= Math.min(2, commonSet.size))
+      .sort((a, b) => b.nearTimeCount - a.nearTimeCount || b.cams.size - a.cams.size)
+      .slice(0, 15);
+
+    $('cmpOtherVehicles').innerHTML = others.length ? `
+      <div class="tablewrap"><table class="main">
+        <thead><tr><th>ทะเบียนรถที่พบเพิ่ม</th><th>จำนวนกล้องร่วมกับ A &amp; B</th><th>ผ่านในช่วงเวลาใกล้เคียงกัน</th><th>การดำเนินการ</th></tr></thead>
+        <tbody>${others.map(o => `<tr>
+          <td><strong>${esc(o.plate)}</strong></td>
+          <td>${o.cams.size} / ${commonSet.size} กล้อง</td>
+          <td>${o.nearTimeCount ? `<span class="pill warn">${o.nearTimeCount} จุด</span>` : 'คนละช่วงเวลา'}</td>
+          <td>
+            <button class="btn ghost sm" onclick="MVI.compareWith('${esc(pA)}','${esc(o.plate)}')">เปรียบเทียบกับ ${esc(pA)}</button>
+            <button class="btn ghost sm" onclick="MVI.sendToTimeline(['${esc(pA)}','${esc(pB)}','${esc(o.plate)}'])">Timeline 3 คัน</button>
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    ` : '<p class="muted">ไม่พบรถคันอื่นที่ผ่านกลุ่มกล้องร่วมชุดเดียวกันตั้งแต่ 2 จุดขึ้นไป</p>';
+  }
+
+  /* ---------- 7. SHARED ROUTE OVERLAP MAP (LEAFLET) ---------- */
+  function setOverlapBase(name) {
+    if (!STATE.overlapMap || !STATE.overlapBaseLayers) return;
+    Object.values(STATE.overlapBaseLayers).forEach(l => STATE.overlapMap.removeLayer(l));
+    if (STATE.overlapBaseLayers[name]) STATE.overlapBaseLayers[name].addTo(STATE.overlapMap);
+    document.querySelectorAll('#ovBaseSeg button').forEach(b =>
+      b.classList.toggle('on', b.dataset.ovbase === name)
+    );
+  }
+
+  function initOverlapMap() {
+    if (STATE.overlapMap) {
+      STATE.overlapMap.invalidateSize();
+      return;
+    }
+    const m = L.map('mviOverlapMap', { maxZoom: 20, zoomSnap: 0.5 }).setView([13.2, 100.95], 9);
+
+    STATE.overlapBaseLayers = {
+      road: L.layerGroup([
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          maxZoom: 20,
+          subdomains: 'abcd',
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+        })
+      ]),
+      sat: L.layerGroup([
+        L.tileLayer(ESRI + '/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 20,
+          maxNativeZoom: 18,
+          zIndex: 1,
+          attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
+        })
+      ]),
+      hybrid: L.layerGroup([
+        L.tileLayer(ESRI + '/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 20,
+          maxNativeZoom: 18,
+          zIndex: 1,
+          attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
+        }),
+        L.tileLayer(ESRI + '/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 20,
+          maxNativeZoom: 18,
+          zIndex: 2
+        }),
+        L.tileLayer(ESRI + '/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 20,
+          maxNativeZoom: 18,
+          zIndex: 3
+        })
+      ])
+    };
+
+    L.control.scale({ imperial: false }).addTo(m);
+
+    STATE.overlapLayers = {
+      vehA: L.layerGroup().addTo(m),
+      vehB: L.layerGroup().addTo(m),
+      shared: L.layerGroup().addTo(m),
+      diverge: L.layerGroup().addTo(m),
+      commonCam: L.layerGroup().addTo(m),
+      uniqueCam: L.layerGroup().addTo(m)
+    };
+    STATE.overlapMap = m;
+    setOverlapBase('road');
+
+    const ovBaseSeg = $('ovBaseSeg');
+    if (ovBaseSeg) {
+      ovBaseSeg.addEventListener('click', e => {
+        const b = e.target.closest('button[data-ovbase]');
+        if (b) setOverlapBase(b.dataset.ovbase);
+      });
+    }
+
+    document.querySelectorAll('#ovLayerControls input[data-ovlayer]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const key = chk.dataset.ovlayer;
+        const lg = STATE.overlapLayers[key];
+        if (!lg) return;
+        if (chk.checked) lg.addTo(STATE.overlapMap);
+        else STATE.overlapMap.removeLayer(lg);
+      });
+    });
+  }
+
+  async function buildPathCoords(seq, useRoad) {
+    const out = [];
+    let usedOsrm = false;
+    for (let i = 0; i < seq.length - 1; i++) {
+      const a = seq[i], b = seq[i + 1];
+      if (a.lat === b.lat && a.lon === b.lon) continue;
+      if (useRoad && typeof window.__matchRoadSegment === 'function') {
+        const seg = await window.__matchRoadSegment(a, b);
+        if (seg && seg.ok && seg.coords && seg.coords.length >= 2) {
+          out.push(seg.coords);
+          usedOsrm = true;
+          continue;
+        }
+      }
+      // Fallback straight segment connecting actual camera coordinates only
+      out.push([[a.lat, a.lon], [b.lat, b.lon]]);
+    }
+    return { polylines: out, usedOsrm };
+  }
+
+  async function renderOverlapMap() {
+    initOverlapMap();
+    const pA = $('ovPlateA').value;
+    const pB = $('ovPlateB').value;
+    const startDate = $('ovStart').value;
+    const endDate = $('ovEnd').value;
+    if (!pA || !pB || pA === pB) {
+      alert('กรุณาเลือกรถ A และรถ B ที่แตกต่างกัน');
+      return;
+    }
+    if (startDate && endDate && startDate > endDate) {
+      alert('วันที่เริ่มต้นต้องไม่หลังวันที่สิ้นสุด');
+      return;
+    }
+
+    const useRoad = $('ovUseRoad').checked;
+    $('ovMapStatus').textContent = '⏳ กำลังสร้างเส้นทางเปรียบเทียบและตรวจสอบช่วงที่ใช้ร่วมกัน…';
+
+    Object.values(STATE.overlapLayers).forEach(lg => lg.clearLayers());
+    const res = analyzeVehiclePair(pA, pB, { toleranceMin: 30, startDate, endDate });
+    if (!res) {
+      $('ovMapStatus').textContent = 'ไม่พบข้อมูลพิกัดของรถที่เลือกในช่วงวันที่ที่กำหนด';
+      return;
+    }
+
+    const pathA = await buildPathCoords(res.seqA, useRoad);
+    const pathB = await buildPathCoords(res.seqB, useRoad);
+
+    // Draw Vehicle A Route
+    pathA.polylines.forEach(coords => {
+      L.polyline(coords, { color: '#38bdf8', weight: 4, opacity: 0.85, dashArray: '8, 6' })
+        .bindTooltip(`VEHICLE A: ${esc(pA)}`)
+        .addTo(STATE.overlapLayers.vehA);
+    });
+
+    // Draw Vehicle B Route
+    pathB.polylines.forEach(coords => {
+      L.polyline(coords, { color: '#fb923c', weight: 4, opacity: 0.85, dashArray: '4, 6' })
+        .bindTooltip(`VEHICLE B: ${esc(pB)}`)
+        .addTo(STATE.overlapLayers.vehB);
+    });
+
+    // Draw Shared Segments
+    for (let idx = 0; idx < res.segments.length; idx++) {
+      const seg = res.segments[idx];
+      if (seg.items.length >= 2) {
+        const segSeq = seg.items.map(it => it.recA);
+        const sharedPath = await buildPathCoords(segSeq, useRoad);
+        const camTimesHtml = seg.items.map(it =>
+          `<tr><td>${esc(it.recA.camera)}</td><td>${fmtFull(it.recA.date)}</td><td>${fmtFull(it.recB.date)}</td><td>${formatDurationMin(it.absDiffMin)}</td></tr>`
+        ).join('');
+        const filesUsed = [...new Set(seg.items.flatMap(it => [it.recA.fileName, it.recB.fileName]))].join(', ');
+
+        const popupContent = `<div class="pp" style="min-width:320px">
+          <div class="pp-head">
+            <div class="pp-badge" style="background:#2dd4bf"><em>#${idx + 1}</em><small>ร่วม</small></div>
+            <div><b>SHARED ROUTE (ช่วงร่วมที่ ${idx + 1})</b><small>${esc(pA)} &amp; ${esc(pB)}</small></div>
+          </div>
+          <div class="pp-cam"><span>จุดเริ่มต้นร่วม</span><strong>${esc(seg.startCam)}</strong></div>
+          <div class="pp-cam"><span>จุดสิ้นสุดร่วม</span><strong>${esc(seg.endCam)}</strong></div>
+          <div class="pp-cam"><span>ระยะทางช่วงร่วม</span><strong>~${seg.distanceKm.toFixed(2)} กม. (${seg.items.length} กล้อง)</strong></div>
+          <div class="pp-cam"><span>แหล่งที่มาข้อมูล</span><strong>${esc(filesUsed)}</strong></div>
+          <div class="pp-sec">เวลาที่ผ่านแต่ละกล้อง</div>
+          <div class="pp-scroll"><table>
+            <thead><tr><th>กล้อง</th><th>รถ A</th><th>รถ B</th><th>ต่างกัน</th></tr></thead>
+            <tbody>${camTimesHtml}</tbody>
+          </table></div>
+        </div>`;
+
+        sharedPath.polylines.forEach(coords => {
+          L.polyline(coords, { color: '#2dd4bf', weight: 8, opacity: 0.92 })
+            .bindPopup(popupContent, { maxWidth: 420 })
+            .bindTooltip(`SHARED ROUTE #${idx + 1}: ${esc(seg.startCam)} → ${esc(seg.endCam)} (คลิกดูรายละเอียด)`)
+            .addTo(STATE.overlapLayers.shared);
+        });
+      }
+
+      // Divergence & Rejoining Markers
+      if (seg.rejoinFromPrev && seg.items[0]) {
+        const rj = seg.items[0].recA;
+        L.circleMarker([rj.lat, rj.lon], { radius: 11, color: '#fff', weight: 2, fillColor: '#fbbf24', fillOpacity: 0.95 })
+          .bindPopup(`<b>🔄 REJOINING POINT (จุดกลับมาบรรจบ)</b><br>กล้อง: ${esc(rj.camera)}<br>พิกัดจริง: ${rj.lat}, ${rj.lon}`)
+          .addTo(STATE.overlapLayers.diverge);
+      }
+      if ((seg.divergeAfterA || seg.divergeAfterB) && seg.items.length) {
+        const dv = seg.items[seg.items.length - 1].recA;
+        L.circleMarker([dv.lat, dv.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#fb7185', fillOpacity: 0.95 })
+          .bindPopup(`<b>🔀 DIVERGING POINT (จุดแยกเส้นทาง)</b><br>กล้องสุดท้ายที่ร่วม: ${esc(dv.camera)}<br>รถ A แยกไป: ${esc(seg.divergeAfterA || 'สิ้นสุดข้อมูล')}<br>รถ B แยกไป: ${esc(seg.divergeAfterB || 'สิ้นสุดข้อมูล')}`)
+          .addTo(STATE.overlapLayers.diverge);
+      }
+    }
+
+    // Common & Unique Camera Points (using exact camera coordinates)
+    const commonSet = new Set(res.commonCamNames);
+    const plotted = new Set();
+
+    res.seqA.forEach((r, i) => {
+      const isCommon = commonSet.has(r.camera);
+      const targetLayer = isCommon ? STATE.overlapLayers.commonCam : STATE.overlapLayers.uniqueCam;
+      const key = `${r.lat}|${r.lon}|${isCommon ? 'C' : 'A'}`;
+      if (!plotted.has(key)) {
+        plotted.add(key);
+        L.circleMarker([r.lat, r.lon], {
+          radius: isCommon ? 7 : 5,
+          color: '#fff',
+          weight: 1.5,
+          fillColor: isCommon ? '#2dd4bf' : '#38bdf8',
+          fillOpacity: 1
+        }).bindPopup(`<b>${isCommon ? '✅ COMMON CAMERA' : '🔵 VEHICLE A CAMERA'}</b><br>${esc(r.camera)}<br>พิกัดจริง: ${r.lat}, ${r.lon}<br>ลำดับ A: #${i + 1} (${fmtFull(r.date)})`)
+          .addTo(targetLayer);
+      }
+    });
+
+    res.seqB.forEach((r, i) => {
+      if (commonSet.has(r.camera)) return;
+      const key = `${r.lat}|${r.lon}|B`;
+      if (!plotted.has(key)) {
+        plotted.add(key);
+        L.circleMarker([r.lat, r.lon], {
+          radius: 5,
+          color: '#fff',
+          weight: 1.5,
+          fillColor: '#fb923c',
+          fillOpacity: 1
+        }).bindPopup(`<b>🟠 VEHICLE B CAMERA</b><br>${esc(r.camera)}<br>พิกัดจริง: ${r.lat}, ${r.lon}<br>ลำดับ B: #${i + 1} (${fmtFull(r.date)})`)
+          .addTo(STATE.overlapLayers.uniqueCam);
+      }
+    });
+
+    fitOverlapMap(res);
+    const osrmNote = (pathA.usedOsrm || pathB.usedOsrm)
+      ? ' | เส้นถนนคำนวณจากจุดตรวจด้วย OSRM (ไม่ใช่เส้นทาง GPS จริงของรถ)'
+      : ' | เส้นเชื่อมตรงระหว่างพิกัดกล้องจริง';
+    const dateNote = (startDate || endDate)
+      ? ` | ช่วงวันที่: ${startDate || 'เริ่มต้น'} ถึง ${endDate || 'ล่าสุด'}`
+      : ' | ทุกวัน';
+    $('ovMapStatus').textContent = `แสดงการเปรียบเทียบ ${pA} vs ${pB}${dateNote} | กล้องร่วม ${res.commonCamNames.length} จุด | ช่วงร่วม ${res.segments.length} ช่วง` + osrmNote;
+  }
+
+  function fitOverlapMap(res) {
+    if (!STATE.overlapMap) return;
+    const pts = [];
+    if (res) {
+      res.seqA.forEach(r => pts.push([r.lat, r.lon]));
+      res.seqB.forEach(r => pts.push([r.lat, r.lon]));
+    }
+    if (pts.length) {
+      STATE.overlapMap.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 16 });
+    }
+  }
+
+  /* ---------- 8. VEHICLE RELATIONSHIP INTELLIGENCE, MATRIX & NETWORK GRAPH ---------- */
+  function buildAllRelationships() {
+    const tolMin = Number($('relTol').value) || 15;
+    const minCam = Number($('relMinCam').value) || 2;
+    const plates = [...STATE.indexes.byPlate.keys()].sort();
+
+    // Limit pairwise computation safely for huge datasets (prioritize plates with >= minCam records)
+    const eligiblePlates = plates.filter(p => (STATE.indexes.byPlate.get(p)?.length || 0) >= 1).slice(0, 80);
+    const pairs = [];
+
+    for (let i = 0; i < eligiblePlates.length; i++) {
+      for (let j = i + 1; j < eligiblePlates.length; j++) {
+        const res = analyzeVehiclePair(eligiblePlates[i], eligiblePlates[j], { toleranceMin: tolMin });
+        if (!res) continue;
+        if (res.commonCamNames.length >= minCam || res.syncMatches.length >= 1) {
+          pairs.push(res);
+        }
+      }
+    }
+
+    pairs.sort((a, b) => b.score - a.score || b.syncMatches.length - a.syncMatches.length || b.commonCamNames.length - a.commonCamNames.length);
+    STATE.relationships = pairs;
+    $('navRelBadge').textContent = pairs.length;
+
+    renderRelationshipTable();
+    renderComparisonMatrix(eligiblePlates.slice(0, 15), pairs);
+    renderNetworkGraph(pairs.slice(0, 35));
+  }
+
+  function renderRelationshipTable() {
+    const filter = ($('relFilterInput').value || '').trim().toLowerCase();
+    const list = STATE.relationships.filter(r =>
+      !filter || r.plateA.toLowerCase().includes(filter) || r.plateB.toLowerCase().includes(filter)
+    );
+
+    const tbody = $('relTableBody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="8">ไม่พบคู่รถที่เข้าเงื่อนไขความสัมพันธ์</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.slice(0, 300).map(r => `<tr>
+      <td><a href="#" style="color:var(--blue);font-weight:700" onclick="event.preventDefault();MVI.compareWith('${esc(r.plateA)}','${esc(r.plateB)}')">${esc(r.plateA)}</a></td>
+      <td><a href="#" style="color:var(--orange);font-weight:700" onclick="event.preventDefault();MVI.compareWith('${esc(r.plateA)}','${esc(r.plateB)}')">${esc(r.plateB)}</a></td>
+      <td><strong>${r.commonCamNames.length}</strong> กล้อง (${r.segments.length} ช่วง)</td>
+      <td>${r.sharedKm.toFixed(2)} กม.</td>
+      <td>${formatDurationMin(r.avgAbsDiffMin)}</td>
+      <td><span class="pill ${r.levelClass}">${r.level} (${r.score}%)</span></td>
+      <td>${esc(r.relationshipLabel)}</td>
+      <td>
+        <button class="btn sm" onclick="MVI.compareWith('${esc(r.plateA)}','${esc(r.plateB)}')">เจาะลึก</button>
+        <button class="btn ghost sm" onclick="MVI.pinToCase('pair','${esc(r.plateA)}','${esc(r.plateB)}')">📌</button>
+      </td>
+    </tr>`).join('');
+  }
+
+  function renderComparisonMatrix(topPlates, pairs) {
+    const wrap = $('mviMatrixWrap');
+    if (topPlates.length < 2) {
+      wrap.innerHTML = '<p class="muted" style="padding:12px">ต้องมีทะเบียนรถอย่างน้อย 2 คันเพื่อสร้าง Matrix</p>';
+      return;
+    }
+    const lookup = new Map();
+    for (const p of pairs) {
+      lookup.set(`${p.plateA}|${p.plateB}`, p);
+      lookup.set(`${p.plateB}|${p.plateA}`, p);
+    }
+
+    let html = '<table class="main" style="font-size:12px"><thead><tr><th>รถ \\ รถ</th>' +
+      topPlates.map(p => `<th>${esc(p)}</th>`).join('') + '</tr></thead><tbody>';
+
+    for (const rA of topPlates) {
+      html += `<tr><th>${esc(rA)}</th>`;
+      for (const rB of topPlates) {
+        if (rA === rB) {
+          html += '<td style="background:#08101e;color:var(--muted);text-align:center">—</td>';
+        } else {
+          const hit = lookup.get(`${rA}|${rB}`);
+          if (!hit || hit.score < 15) {
+            html += '<td style="color:#475569;text-align:center">0%</td>';
+          } else {
+            const bg = hit.score >= 70 ? 'rgba(45,212,191,.28)' : hit.score >= 45 ? 'rgba(56,189,248,.22)' : 'rgba(251,191,36,.16)';
+            html += `<td style="background:${bg};text-align:center;font-weight:700" title="${esc(hit.relationshipLabel)}" onclick="MVI.compareWith('${esc(rA)}','${esc(rB)}')">${hit.score}%</td>`;
+          }
+        }
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  }
+
+  function renderNetworkGraph(edges) {
+    const svg = $('mviNetSvg');
+    if (!edges.length) {
+      svg.innerHTML = '<text x="400" y="270" text-anchor="middle" fill="#8fa4c0" font-size="14">ไม่พบเส้นความสัมพันธ์ตามเงื่อนไข — ลองเพิ่ม Time Tolerance หรือลดจำนวนกล้องขั้นต่ำ</text>';
+      return;
+    }
+
+    const nodeSet = new Set();
+    edges.forEach(e => { nodeSet.add(e.plateA); nodeSet.add(e.plateB); });
+    const nodes = [...nodeSet];
+    const cx = 400, cy = 270, rad = Math.min(210, 120 + nodes.length * 8);
+
+    const pos = new Map();
+    nodes.forEach((n, idx) => {
+      const ang = (idx / nodes.length) * Math.PI * 2 - Math.PI / 2;
+      pos.set(n, { x: cx + rad * Math.cos(ang), y: cy + rad * Math.sin(ang) });
+    });
+
+    let svgHtml = '<defs><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+
+    // Draw Edges
+    edges.forEach(e => {
+      const p1 = pos.get(e.plateA), p2 = pos.get(e.plateB);
+      const stroke = e.score >= 70 ? '#2dd4bf' : e.score >= 45 ? '#38bdf8' : '#fbbf24';
+      const sw = e.score >= 70 ? 3.5 : 2;
+      const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+      svgHtml += `<g style="cursor:pointer" onclick="MVI.compareWith('${esc(e.plateA)}','${esc(e.plateB)}')">
+        <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="0.78"/>
+        <rect x="${mx - 34}" y="${my - 10}" width="68" height="20" rx="6" fill="#0e1a2f" stroke="${stroke}" stroke-width="1"/>
+        <text x="${mx}" y="${my + 4}" text-anchor="middle" fill="#e8eef8" font-size="10.5" font-weight="600">${e.commonCamNames.length}จุด · ${e.score}%</text>
+      </g>`;
+    });
+
+    // Draw Nodes
+    nodes.forEach(n => {
+      const p = pos.get(n);
+      const hits = (STATE.indexes.byPlate.get(n) || []).length;
+      svgHtml += `<g style="cursor:pointer" onclick="MVI.inspectPlateSummary('${esc(n)}')">
+        <circle cx="${p.x}" cy="${p.y}" r="24" fill="#132341" stroke="#2dd4bf" stroke-width="2.5" filter="url(#glow)"/>
+        <text x="${p.x}" y="${p.y - 2}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">${esc(n)}</text>
+        <text x="${p.x}" y="${p.y + 11}" text-anchor="middle" fill="#8fa4c0" font-size="9">${hits} ครั้ง</text>
+      </g>`;
+    });
+
+    svg.innerHTML = svgHtml;
+  }
+
+  /* ---------- 9. HORIZONTAL MULTI-VEHICLE MOVEMENT TIMELINE ---------- */
+  function renderHorizontalTimeline() {
+    const rawText = $('tlPlatesInput').value || '';
+    const plates = [...new Set(rawText.split(',').map(s => s.trim()).filter(Boolean))];
+    if (!plates.length) {
+      alert('กรุณาระบุหรือเลือกทะเบียนรถอย่างน้อย 1 คัน');
+      return;
+    }
+
+    const selDate = $('tlDate').value;
+    const tStart = $('tlTimeStart').value || '00:00';
+    const tEnd = $('tlTimeEnd').value || '23:59';
+    const zoom = Number($('tlZoom').value) || 100;
+
+    const lanes = [];
+    let minTs = Infinity, maxTs = -Infinity;
+
+    for (const plate of plates) {
+      const seq = getCleanVehicleSequence(plate, selDate, selDate).filter(r => {
+        const hhmm = `${p2(r.date.getHours())}:${p2(r.date.getMinutes())}`;
+        return hhmm >= tStart && hhmm <= tEnd;
+      });
+      lanes.push({ plate, seq });
+      for (const r of seq) {
+        const ts = r.date.getTime();
+        if (ts < minTs) minTs = ts;
+        if (ts > maxTs) maxTs = ts;
+      }
+    }
+
+    const canvas = $('tlCanvas');
+    if (!Number.isFinite(minTs) || !Number.isFinite(maxTs)) {
+      $('tlSummary').textContent = 'ไม่พบข้อมูลการผ่านกล้องของรถที่เลือกในช่วงวันเวลาที่กำหนด';
+      canvas.innerHTML = '';
+      return;
+    }
+
+    if (maxTs === minTs) {
+      minTs -= 1800000;
+      maxTs += 1800000;
+    }
+    const span = maxTs - minTs;
+    canvas.style.width = `${Math.max(900, Math.round(900 * (zoom / 100)))}px`;
+
+    // Detect correlated time windows across lanes (within 15 min at same camera)
+    const syncBands = [];
+    if (lanes.length >= 2) {
+      for (let i = 0; i < lanes[0].seq.length; i++) {
+        const r0 = lanes[0].seq[i];
+        for (let l = 1; l < lanes.length; l++) {
+          for (const r1 of lanes[l].seq) {
+            if (r0.camera === r1.camera && Math.abs(r0.date - r1.date) <= 900000) {
+              const t1 = Math.min(r0.date.getTime(), r1.date.getTime());
+              const t2 = Math.max(r0.date.getTime(), r1.date.getTime());
+              syncBands.push({
+                leftPct: ((t1 - minTs) / span) * 100,
+                widthPct: Math.max(1.2, ((t2 - t1) / span) * 100),
+                label: `${r0.camera} (${fmtTime(r0.date)} / ${fmtTime(r1.date)})`
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // Axis ticks (6 ticks)
+    let axisHtml = '<div class="tl-axis"><span style="min-width:140px">ทะเบียนรถ / เวลา</span>';
+    for (let k = 0; k <= 5; k++) {
+      const d = new Date(minTs + (span * k) / 5);
+      axisHtml += `<span>${fmtDate(d)} ${fmtTime(d).slice(0, 5)}</span>`;
+    }
+    axisHtml += '</div>';
+
+    const lanesHtml = lanes.map((lane, lIdx) => {
+      const color = palette[lIdx % palette.length];
+      let nodesHtml = '';
+      for (let i = 0; i < lane.seq.length; i++) {
+        const r = lane.seq[i];
+        const pct = ((r.date.getTime() - minTs) / span) * 100;
+        if (i > 0) {
+          const prevPct = ((lane.seq[i - 1].date.getTime() - minTs) / span) * 100;
+          nodesHtml += `<div class="tl-gap" style="left:${prevPct}%;width:${Math.max(0, pct - prevPct)}%" title="ช่วงระหว่างกล้อง (ไม่พบจุดตรวจระหว่างทาง)"></div>`;
+        }
+        nodesHtml += `<div class="tl-node" style="left:${pct}%;background:${color};color:#05101c;font-weight:700"
+          title="${esc(r.plate)} | ${esc(r.camera)} | ${fmtFull(r.date)} (คลิกดูหลักฐาน)"
+          onclick="MVI.inspectRecords(['${r.recordId}'])">
+          ${fmtTime(r.date).slice(0, 5)} · ${esc(r.camera.slice(0, 18))}
+        </div>`;
+      }
+
+      const bandsHtml = lIdx === 0 ? syncBands.map(b =>
+        `<div class="tl-sync-band" style="left:${b.leftPct}%;width:${b.widthPct}%" title="ช่วงเวลาสัมพันธ์กัน: ${esc(b.label)}"></div>`
+      ).join('') : '';
+
+      return `<div class="tl-lane">
+        <div class="tl-lane-label" style="color:${color}">${esc(lane.plate)}<br><small class="muted">${lane.seq.length} จุด</small></div>
+        <div class="tl-track">${bandsHtml}${nodesHtml || '<span class="muted" style="padding-left:12px">ไม่มีข้อมูลในช่วงนี้</span>'}</div>
+      </div>`;
+    }).join('');
+
+    $('tlSummary').innerHTML = `เปรียบเทียบ <b>${plates.length} คัน</b> | ช่วงเวลา ${fmtFull(new Date(minTs))} ถึง ${fmtFull(new Date(maxTs))} | พบจุดสัมพันธ์เชิงเวลา <b>${syncBands.length}</b> ช่วง`;
+    canvas.innerHTML = axisHtml + lanesHtml;
+  }
+
+  /* ---------- 10. REPEATED ROUTE PATTERN & ORIGIN/DESTINATION ANALYSIS ---------- */
+  function runRepeatedAndODAnalysis() {
+    const filterPlate = $('patPlateFilter').value;
+    const plates = filterPlate ? [filterPlate] : [...STATE.indexes.byPlate.keys()];
+
+    const singlePatterns = [];
+    const odSummary = [];
+    const corridorDayMap = new Map(); // corridorKey -> Map(day -> Set(plates))
+
+    for (const plate of plates) {
+      const seq = getCleanVehicleSequence(plate);
+      if (!seq.length) continue;
+
+      // Group by day
+      const byDay = new Map();
+      for (const r of seq) {
+        const dk = dayKey(r.date);
+        if (!byDay.has(dk)) byDay.set(dk, []);
+        byDay.get(dk).push(r);
+      }
+
+      const routeFreq = new Map();
+      const originFreq = new Map();
+      const destFreq = new Map();
+      const odPairFreq = new Map();
+
+      for (const [dk, daySeq] of byDay.entries()) {
+        const sig = daySeq.map(r => r.camera).join(' → ');
+        if (!routeFreq.has(sig)) routeFreq.set(sig, []);
+        routeFreq.get(sig).push({ day: dk, daySeq });
+
+        const firstCam = daySeq[0].camera;
+        const lastCam = daySeq[daySeq.length - 1].camera;
+        originFreq.set(firstCam, (originFreq.get(firstCam) || 0) + 1);
+        destFreq.set(lastCam, (destFreq.get(lastCam) || 0) + 1);
+        const odKey = `${firstCam} ➔ ${lastCam}`;
+        odPairFreq.set(odKey, (odPairFreq.get(odKey) || 0) + 1);
+
+        // Register 2-camera corridors for multi-vehicle recurring check
+        for (let i = 0; i < daySeq.length - 1; i++) {
+          const cKey = `${daySeq[i].camera} → ${daySeq[i + 1].camera}`;
+          if (!corridorDayMap.has(cKey)) corridorDayMap.set(cKey, new Map());
+          const dMap = corridorDayMap.get(cKey);
+          if (!dMap.has(dk)) dMap.set(dk, new Set());
+          dMap.get(dk).add(plate);
+        }
+      }
+
+      // Single-vehicle repeated routes (>= 2 days)
+      for (const [sig, occ] of routeFreq.entries()) {
+        if (occ.length >= 2) {
+          const dows = [...new Set(occ.map(o => DOW_TH[o.daySeq[0].date.getDay()]))].join(', ');
+          const times = occ.map(o => fmtTime(o.daySeq[0].date).slice(0, 5));
+          singlePatterns.push({
+            plate,
+            sig,
+            count: occ.length,
+            dows,
+            timeRange: `${times.sort()[0]} – ${times.sort()[times.length - 1]}`,
+            sampleIds: occ[0].daySeq.map(r => r.recordId)
+          });
+        }
+      }
+
+      const topOrigin = [...originFreq.entries()].sort((a, b) => b[1] - a[1])[0];
+      const topDest = [...destFreq.entries()].sort((a, b) => b[1] - a[1])[0];
+      const sortedOD = [...odPairFreq.entries()].sort((a, b) => b[1] - a[1]);
+      const unusualOD = sortedOD.filter(x => x[1] === 1 && sortedOD.length > 1).map(x => x[0]).slice(0, 2);
+
+      odSummary.push({
+        plate,
+        topOrigin: topOrigin ? `${topOrigin[0]} (${topOrigin[1]} วัน)` : '—',
+        topDest: topDest ? `${topDest[0]} (${topDest[1]} วัน)` : '—',
+        topOD: sortedOD[0] ? `${sortedOD[0][0]} (${sortedOD[0][1]} วัน)` : '—',
+        totalDays: byDay.size,
+        unusual: unusualOD.length ? unusualOD.join('; ') : 'ไม่พบความเบี่ยงเบนเด่นชัด'
+      });
+    }
+
+    // Multi-vehicle recurring corridors across multiple days
+    const multiCorridors = [];
+    for (const [cKey, dMap] of corridorDayMap.entries()) {
+      const multiDays = [];
+      const involvedPlates = new Set();
+      for (const [dk, pSet] of dMap.entries()) {
+        if (pSet.size >= 2) {
+          multiDays.push(dk);
+          pSet.forEach(p => involvedPlates.add(p));
+        }
+      }
+      if (multiDays.length >= 2) {
+        multiCorridors.push({
+          corridor: cKey,
+          plates: [...involvedPlates].slice(0, 8),
+          daysCount: multiDays.length,
+          daysList: multiDays.slice(0, 5).join(', ')
+        });
+      }
+    }
+
+    singlePatterns.sort((a, b) => b.count - a.count);
+    multiCorridors.sort((a, b) => b.daysCount - a.daysCount);
+
+    $('patSingleBody').innerHTML = singlePatterns.length ? singlePatterns.slice(0, 100).map(p => `<tr>
+      <td><strong>${esc(p.plate)}</strong></td>
+      <td class="cam" title="${esc(p.sig)}">${esc(p.sig)}</td>
+      <td><span class="pill high">${p.count} วัน</span></td>
+      <td>${esc(p.dows)}</td>
+      <td>${esc(p.timeRange)}</td>
+      <td><button class="btn ghost sm" onclick="MVI.inspectRecords(${JSON.stringify(p.sampleIds)})">🔍 ดูแถว</button></td>
+    </tr>`).join('') : '<tr><td colspan="6">ไม่พบเส้นทางที่รถคันเดิมใช้ซ้ำตั้งแต่ 2 วันขึ้นไป</td></tr>';
+
+    $('patMultiBody').innerHTML = multiCorridors.length ? multiCorridors.slice(0, 100).map(m => `<tr>
+      <td><strong>${esc(m.plates.join(', '))}</strong></td>
+      <td>${esc(m.corridor)}</td>
+      <td><span class="pill mod">${m.daysCount} วัน</span></td>
+      <td>ตามช่วงข้อมูล</td>
+      <td>${esc(m.daysList)}</td>
+      <td>${m.plates.length >= 2 ? `<button class="btn ghost sm" onclick="MVI.compareWith('${esc(m.plates[0])}','${esc(m.plates[1])}')">เปรียบเทียบ</button>` : '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="6">ไม่พบช่วงเส้นทางร่วมซ้ำหลายวันระหว่างรถต่างคัน</td></tr>';
+
+    $('odTableBody').innerHTML = odSummary.length ? odSummary.slice(0, 200).map(o => `<tr>
+      <td><strong>${esc(o.plate)}</strong></td>
+      <td>${esc(o.topOrigin)}</td>
+      <td>${esc(o.topDest)}</td>
+      <td>${esc(o.topOD)}</td>
+      <td>${o.totalDays} วัน</td>
+      <td class="muted">${esc(o.unusual)}</td>
+    </tr>`).join('') : '<tr><td colspan="6">ไม่มีข้อมูล</td></tr>';
+  }
+
+  /* ---------- 11. ANOMALOUS ROUTE DETECTION & INVESTIGATION HOTSPOT ---------- */
+  function runAnomalyAndHotspot() {
+    const anomalies = [];
+    const plates = [...STATE.indexes.byPlate.keys()];
+
+    for (const plate of plates) {
+      const seq = getCleanVehicleSequence(plate);
+      if (seq.length < 2) continue;
+
+      // Camera frequency baseline for this vehicle
+      const camCounts = new Map();
+      seq.forEach(r => camCounts.set(r.camera, (camCounts.get(r.camera) || 0) + 1));
+      const dominantCams = [...camCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+
+      // Typical hour baseline
+      const hours = seq.map(r => r.date.getHours());
+      const avgHour = hours.reduce((a, b) => a + b, 0) / hours.length;
+
+      for (let i = 0; i < seq.length; i++) {
+        const r = seq[i];
+        // 1. Unfamiliar / First-time camera when vehicle has established history (>= 6 records)
+        if (seq.length >= 6 && camCounts.get(r.camera) === 1) {
+          anomalies.push({
+            type: 'กล้องที่ไม่เคยปรากฏในรูปแบบปกติ',
+            plate,
+            date: fmtFull(r.date),
+            location: r.camera,
+            prevPattern: `เส้นทางปกติผ่าน: ${dominantCams.join(', ')}`,
+            currPattern: `ปรากฏที่กล้องใหม่: ${r.camera}`,
+            deviation: 'พบนอกกลุ่มกล้องประจำของรถคันนี้',
+            recordIds: [r.recordId]
+          });
+        }
+
+        // 2. Unusual travel time compared to vehicle's normal active hours
+        if (seq.length >= 5 && Math.abs(r.date.getHours() - avgHour) >= 7) {
+          anomalies.push({
+            type: 'ช่วงเวลาเดินทางผิดจากรูปแบบเดิม',
+            plate,
+            date: fmtFull(r.date),
+            location: r.camera,
+            prevPattern: `เวลาเดินทางเฉลี่ย ~${Math.round(avgHour)}:00 น.`,
+            currPattern: `ตรวจพบเวลา ${fmtTime(r.date)} น.`,
+            deviation: `ต่างจากค่าเฉลี่ย ${Math.abs(r.date.getHours() - avgHour).toFixed(1)} ชม.`,
+            recordIds: [r.recordId]
+          });
+        }
+
+        // 3. Segment travel time / implied speed anomaly
+        if (i > 0) {
+          const prev = seq[i - 1];
+          const dtMin = (r.date - prev.date) / 60000;
+          const km = haversineKm(prev.lat, prev.lon, r.lat, r.lon);
+          if (dtMin > 0 && km > 1) {
+            const spd = km / (dtMin / 60);
+            if (spd > 150) {
+              anomalies.push({
+                type: 'พบในพื้นที่ห่างกันในช่วงเวลาสั้นผิดปกติ',
+                plate,
+                date: fmtFull(r.date),
+                location: `${prev.camera} → ${r.camera}`,
+                prevPattern: `ระยะห่างเชิงเส้น ~${km.toFixed(1)} กม.`,
+                currPattern: `ใช้เวลา ${formatDurationMin(dtMin)} (~${spd.toFixed(0)} กม./ชม.)`,
+                deviation: 'ควรตรวจสอบความถูกต้องของเวลา/พิกัดกล้อง หรือการสวมทะเบียน',
+                recordIds: [prev.recordId, r.recordId]
+              });
+            }
+          }
+        }
+      }
+    }
+
+    STATE.anomalies = anomalies;
+    $('navAnomBadge').textContent = anomalies.length;
+
+    $('anomTableBody').innerHTML = anomalies.length ? anomalies.slice(0, 200).map(a => `<tr>
+      <td><span class="pill warn">${esc(a.type)}</span></td>
+      <td><strong>${esc(a.plate)}</strong></td>
+      <td>${esc(a.date)}</td>
+      <td>${esc(a.location)}</td>
+      <td class="muted">${esc(a.prevPattern)}</td>
+      <td>${esc(a.currPattern)}</td>
+      <td>${esc(a.deviation)}</td>
+      <td><button class="btn ghost sm" onclick="MVI.inspectRecords(${JSON.stringify(a.recordIds)})">🔍 หลักฐาน</button></td>
+    </tr>`).join('') : '<tr><td colspan="8">ไม่พบข้อสังเกตความผิดปกติตามเกณฑ์ในชุดข้อมูลปัจจุบัน</td></tr>';
+
+    // F. Investigation Hotspot (Cameras where multiple distinct vehicles appear)
+    const hsList = [...STATE.indexes.bySpot.values()].map(rows => {
+      const plates = [...new Set(rows.map(r => r.plate))];
+      const hours = new Map();
+      rows.forEach(r => {
+        if (r.date) {
+          const h = `${p2(r.date.getHours())}:00`;
+          hours.set(h, (hours.get(h) || 0) + 1);
+        }
+      });
+      const peakHour = [...hours.entries()].sort((a, b) => b[1] - a[1])[0];
+      return {
+        camera: rows[0].camera,
+        lat: rows[0].lat,
+        lon: rows[0].lon,
+        plateCount: plates.length,
+        hitCount: rows.length,
+        peakHour: peakHour ? `${peakHour[0]} (${peakHour[1]} ครั้ง)` : '—',
+        plates
+      };
+    }).sort((a, b) => b.plateCount - a.plateCount || b.hitCount - a.hitCount);
+
+    STATE.hotspots = hsList;
+    $('invHotspotBody').innerHTML = hsList.length ? hsList.slice(0, 100).map(h => `<tr>
+      <td><strong>${esc(h.camera)}</strong></td>
+      <td>${h.lat}, ${h.lon}</td>
+      <td><span class="pill high">${h.plateCount} คัน</span></td>
+      <td>${h.hitCount} ครั้ง</td>
+      <td>${esc(h.peakHour)}</td>
+      <td class="cam" title="${esc(h.plates.join(', '))}">${esc(h.plates.slice(0, 8).join(', '))}${h.plates.length > 8 ? ` (+${h.plates.length - 8})` : ''}</td>
+    </tr>`).join('') : '<tr><td colspan="6">ไม่มีข้อมูลจุดตรวจ</td></tr>';
+  }
+
+  /* ---------- 12. ADVANCED MULTI-CONDITION FILTER ---------- */
+  function runAdvancedFilter() {
+    const fPlate = ($('afPlate').value || '').trim().toLowerCase();
+    const fCam = ($('afCamera').value || '').trim().toLowerCase();
+    const fProv = ($('afProvince').value || '').trim().toLowerCase();
+    const fDow = $('afDow').value;
+    const fStart = $('afStart').value;
+    const fEnd = $('afEnd').value;
+    const fTStart = $('afTimeStart').value;
+    const fTEnd = $('afTimeEnd').value;
+    const fMinHits = Number($('afMinHits').value) || 1;
+    const fCoPlate = $('afCoPlate').value;
+
+    let coCamSet = null;
+    if (fCoPlate) {
+      coCamSet = new Set((STATE.indexes.byPlate.get(fCoPlate) || []).map(r => r.camera));
+    }
+
+    const res = STATE.normalizedRecords.filter(r => {
+      if (r.isDup) return false;
+      if (fPlate && !r.plate.toLowerCase().includes(fPlate)) return false;
+      if (fCam && !r.cameraFull.toLowerCase().includes(fCam)) return false;
+      if (fProv && !(r.province.toLowerCase().includes(fProv) || r.cameraFull.toLowerCase().includes(fProv))) return false;
+      if (fDow !== '' && (!r.date || String(r.date.getDay()) !== fDow)) return false;
+      if (fStart && (!r.date || dayKey(r.date) < fStart)) return false;
+      if (fEnd && (!r.date || dayKey(r.date) > fEnd)) return false;
+      if (fTStart && (!r.date || `${p2(r.date.getHours())}:${p2(r.date.getMinutes())}` < fTStart)) return false;
+      if (fTEnd && (!r.date || `${p2(r.date.getHours())}:${p2(r.date.getMinutes())}` > fTEnd)) return false;
+      if (fMinHits > 1 && ((STATE.indexes.byCamera.get(r.camera)?.length || 0) < fMinHits)) return false;
+      if (coCamSet && !coCamSet.has(r.camera)) return false;
+      return true;
+    });
+
+    STATE.advFiltered = res;
+    $('afResultCount').textContent = `ผลการค้นหา: ${res.length.toLocaleString()} รายการ`;
+    $('afTableBody').innerHTML = res.length ? res.slice(0, 1000).map(r => `<tr>
+      <td><strong>${esc(r.plate)}</strong></td>
+      <td>${esc(r.camera)}</td>
+      <td>${esc(r.province || '—')}</td>
+      <td>${fmtDate(r.date)}</td>
+      <td>${fmtTime(r.date)}</td>
+      <td>${r.date ? DOW_TH[r.date.getDay()] : '—'}</td>
+      <td>${esc(r.fileName)} (แถว ${r.rowNumber})</td>
+      <td><button class="btn ghost sm" onclick="MVI.inspectRecords(['${r.recordId}'])">🔍 ต้นฉบับ</button></td>
+    </tr>`).join('') : '<tr><td colspan="8">ไม่พบข้อมูลที่ตรงกับเงื่อนไขทั้งหมด</td></tr>';
+  }
+
+  /* ---------- 13. INVESTIGATION CASE WORKSPACE UI ---------- */
+  function renderCaseWorkspace() {
+    const sel = $('caseSelect');
+    sel.innerHTML = STATE.cases.map(c =>
+      `<option value="${esc(c.id)}" ${c.id === STATE.activeCaseId ? 'selected' : ''}>${esc(c.name)} (${c.targetPlates.length} รถเป้าหมาย)</option>`
+    ).join('');
+
+    const cur = getActiveCase();
+    if (!cur) return;
+    $('caseNameInput').value = cur.name;
+    $('caseNotes').value = cur.notes || '';
+
+    $('caseTargetPlates').innerHTML = cur.targetPlates.length
+      ? cur.targetPlates.map(p => `<span class="pill mod">${esc(p)} <a href="#" style="color:#fff;margin-left:4px" onclick="event.preventDefault();MVI.removeCasePlate('${esc(p)}')">✕</a></span>`).join('')
+      : '<span class="muted">ยังไม่มีทะเบียนรถเป้าหมายในคดีนี้</span>';
+
+    // File scope checkboxes per case
+    const fileScopeEl = $('caseFileScope');
+    if (!STATE.sourceFiles.length) {
+      fileScopeEl.innerHTML = '<span class="muted">ยังไม่มีไฟล์ข้อมูลในระบบ</span>';
+    } else {
+      fileScopeEl.innerHTML = STATE.sourceFiles.map(f => {
+        const checked = !Array.isArray(cur.allowedFileIds) || cur.allowedFileIds.includes(f.id);
+        return `<label class="chk"><input type="checkbox" ${checked ? 'checked' : ''} onchange="MVI.toggleCaseFile('${f.id}', this.checked)"> ${esc(f.name)} (${f.validRows} รายการ)</label>`;
+      }).join('');
+    }
+
+    const savedEl = $('caseSavedItems');
+    if (!cur.savedItems || !cur.savedItems.length) {
+      savedEl.innerHTML = '<p class="muted">ยังไม่มีรายการที่บันทึกไว้ — สามารถกดปุ่ม "📌 บันทึกลงคดี" ได้จากหน้าวิเคราะห์เส้นทางและความสัมพันธ์</p>';
+    } else {
+      savedEl.innerHTML = cur.savedItems.map((it, idx) => `
+        <div style="padding:10px;background:#0a1426;border:1px solid var(--line);border-radius:9px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div>
+            <strong>${esc(it.title)}</strong>
+            <div class="muted">${esc(it.detail)} · บันทึกเมื่อ ${esc(it.savedAt)}</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            ${it.plateA && it.plateB ? `<button class="btn ghost sm" onclick="MVI.compareWith('${esc(it.plateA)}','${esc(it.plateB)}')">เปิดดู</button>` : ''}
+            <button class="btn danger sm" onclick="MVI.removeSavedItem(${idx})">ลบ</button>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  /* ---------- 14. INVESTIGATION REPORT GENERATOR (12 SECTIONS) ---------- */
+  function generateReport() {
+    const curCase = getActiveCase();
+    const scopePlate = $('repScopePlate').value;
+    const targetPlates = scopePlate
+      ? [scopePlate]
+      : (curCase.targetPlates.length ? curCase.targetPlates : [...STATE.indexes.byPlate.keys()].slice(0, 5));
+
+    if (!targetPlates.length) {
+      alert('ยังไม่มีข้อมูลทะเบียนรถสำหรับสร้างรายงาน กรุณานำเข้าไฟล์ข้อมูลก่อน');
+      return;
+    }
+
+    const relevantRows = STATE.normalizedRecords.filter(r => !r.isDup && targetPlates.includes(r.plate));
+    const dates = relevantRows.map(r => r.date).filter(Boolean).sort((a, b) => a - b);
+    const dateRangeTxt = dates.length ? `${fmtFull(dates[0])} ถึง ${fmtFull(dates[dates.length - 1])}` : 'ไม่ระบุช่วงวันที่';
+    const uniqueCams = [...new Set(relevantRows.map(r => r.camera))];
+
+    // Compute pairwise relationships among target plates
+    const pairSummaries = [];
+    for (let i = 0; i < targetPlates.length; i++) {
+      for (let j = i + 1; j < targetPlates.length; j++) {
+        const res = analyzeVehiclePair(targetPlates[i], targetPlates[j], { toleranceMin: 15 });
+        if (res && res.commonCamNames.length > 0) pairSummaries.push(res);
+      }
+    }
+
+    const perPlateHtml = targetPlates.map(p => {
+      const seq = getCleanVehicleSequence(p);
+      const pathStr = seq.slice(0, 15).map(r => `${r.camera} (${fmtTime(r.date).slice(0, 5)})`).join(' → ') + (seq.length > 15 ? ` … (+${seq.length - 15} จุด)` : '');
+      return `<tr>
+        <td><strong>${esc(p)}</strong></td>
+        <td>${seq.length} ครั้ง</td>
+        <td>${new Set(seq.map(r => r.camera)).size} กล้อง</td>
+        <td style="white-space:normal">${esc(pathStr || 'ไม่มีข้อมูลพิกัด/เวลา')}</td>
+      </tr>`;
+    }).join('');
+
+    const sharedHtml = pairSummaries.length ? pairSummaries.map(ps => `<tr>
+      <td><strong>${esc(ps.plateA)} ↔ ${esc(ps.plateB)}</strong></td>
+      <td>${ps.commonCamNames.length} กล้อง</td>
+      <td>~${ps.sharedKm.toFixed(2)} กม.</td>
+      <td>${formatDurationMin(ps.avgAbsDiffMin)}</td>
+      <td>${ps.level} (${ps.score}%)</td>
+      <td style="white-space:normal">${esc(ps.relationshipLabel)}</td>
+    </tr>`).join('') : '<tr><td colspan="6">ไม่พบความสัมพันธ์เส้นทางร่วมระหว่างรถในชุดรายงานนี้</td></tr>';
+
+    const timelineRows = relevantRows
+      .filter(r => r.date)
+      .sort((a, b) => a.date - b.date)
+      .slice(0, 80)
+      .map(r => `<tr>
+        <td>${fmtDate(r.date)}</td>
+        <td>${fmtTime(r.date)}</td>
+        <td><strong>${esc(r.plate)}</strong></td>
+        <td>${esc(r.camera)}</td>
+        <td>${r.valid ? `${r.lat}, ${r.lon}` : '—'}</td>
+        <td>${esc(r.fileName)} #${r.rowNumber}</td>
+      </tr>`).join('');
+
+    $('reportPreview').innerHTML = `
+      <div style="border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:16px">
+        <h2 style="margin:0;font-size:18px">รายงานการวิเคราะห์เส้นทางและความสัมพันธ์ของยานพาหนะ (Investigation Intelligence Report)</h2>
+        <p class="muted" style="margin:4px 0 0">คดี: <b>${esc(curCase.name)}</b> | วันที่ออกรายงาน: ${fmtFull(new Date())} | ไฟล์ข้อมูลอ้างอิง: ${getEffectiveFiles().map(f => esc(f.name)).join(', ')}</p>
+      </div>
+
+      <div class="mvi-grid4" style="margin-bottom:14px">
+        <div class="mvi-stat"><span>1. ข้อมูลทะเบียนรถที่วิเคราะห์</span><strong>${targetPlates.length} คัน</strong><small class="muted">${esc(targetPlates.join(', '))}</small></div>
+        <div class="mvi-stat"><span>2. ช่วงวันที่วิเคราะห์</span><strong style="font-size:13px">${dateRangeTxt}</strong></div>
+        <div class="mvi-stat"><span>3. จำนวนครั้งที่ผ่านกล้องรวม</span><strong>${relevantRows.length.toLocaleString()} ครั้ง</strong></div>
+        <div class="mvi-stat"><span>4. จำนวนกล้องที่ผ่านรวม</span><strong>${uniqueCams.length} กล้อง</strong></div>
+      </div>
+
+      <h3>5. เส้นทางที่ใช้จำแนกรายคัน (Vehicle Route Summary)</h3>
+      <div class="tablewrap" style="margin-bottom:14px">
+        <table class="main">
+          <thead><tr><th>ทะเบียนรถ</th><th>จำนวนผ่านกล้อง</th><th>จำนวนจุดตรวจ</th><th>ลำดับเส้นทางและเวลาที่ตรวจพบ</th></tr></thead>
+          <tbody>${perPlateHtml}</tbody>
+        </table>
+      </div>
+
+      <h3>6–8. เส้นทางที่ใช้ร่วมกัน รถที่มีความสัมพันธ์ และช่วงเวลาที่สอดคล้องกัน</h3>
+      <div class="tablewrap" style="margin-bottom:14px">
+        <table class="main">
+          <thead><tr><th>คู่รถที่สัมพันธ์</th><th>กล้องร่วม</th><th>ระยะทางร่วม</th><th>ต่างเวลาเฉลี่ย</th><th>ระดับความคล้ายคลึง</th><th>รายละเอียดความสัมพันธ์</th></tr></thead>
+          <tbody>${sharedHtml}</tbody>
+        </table>
+      </div>
+
+      <h3>9–10. Timeline การเดินทางและหลักฐานอ้างอิงพิกัดกล้อง (80 รายการแรกตามลำดับเวลา)</h3>
+      <div class="tablewrap" style="margin-bottom:14px">
+        <table class="main">
+          <thead><tr><th>วันที่ (พ.ศ.)</th><th>เวลา</th><th>ทะเบียน</th><th>จุดติดตั้งกล้อง</th><th>พิกัดจริง</th><th>หลักฐานต้นฉบับ</th></tr></thead>
+          <tbody>${timelineRows || '<tr><td colspan="6">ไม่มีข้อมูลเวลา</td></tr>'}</tbody>
+        </table>
+      </div>
+
+      <div class="mvi-grid2">
+        <div class="mvi-alert info">
+          <strong>11. ข้อสังเกตจากการวิเคราะห์และบันทึกการสืบสวน:</strong><br>
+          ${esc(curCase.notes || 'ไม่มีบันทึกเพิ่มเติม — แนะนำให้ตรวจสอบความเชื่อมโยงจากพยานหลักฐานอื่นประกอบเพิ่มเติมในจุดที่รถปรากฏร่วมกัน')}
+        </div>
+        <div class="mvi-alert warn">
+          <strong>12. ข้อจำกัดทางเทคนิคและความถูกต้องของข้อมูล (Mandatory Limitations):</strong><br>
+          1) ข้อมูลทั้งหมดอ้างอิงจากจุดติดตั้งกล้องที่มีในไฟล์นำเข้าเท่านั้น ไม่ใช่การติดตามสัญญาณ GPS ต่อเนื่อง<br>
+          2) จุดแรกและจุดสุดท้ายที่พบในระบบกล้อง ไม่จำเป็นต้องเป็นต้นทางหรือปลายทางจริงของรถ<br>
+          3) การผ่านกล้องเดียวกันเพียงจุดเดียว หรือคะแนนความคล้ายคลึงสูง ไม่สามารถใช้สรุปว่ารถเดินทางร่วมกันหรือมีความสัมพันธ์เชิงบุคคลโดยปราศจากหลักฐานอื่นประกอบ
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------- 15. POPULATE SELECTORS & EVIDENCE INSPECTOR ---------- */
+  function populateAllPlateSelectors() {
+    const plates = [...STATE.indexes.byPlate.keys()].sort();
+    const opts = plates.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+
+    const fill = (id, firstLabel) => {
+      const el = $(id);
+      if (!el) return;
+      const prev = el.value;
+      el.innerHTML = `<option value="">${firstLabel}</option>` + opts;
+      if (plates.includes(prev)) el.value = prev;
+    };
+
+    fill('cmpPlateA', '— เลือกรถ A —');
+    fill('cmpPlateB', '— เลือกรถ B —');
+    fill('ovPlateA', 'รถ A');
+    fill('ovPlateB', 'รถ B');
+    fill('tlAddPlateSelect', '+ เลือกทะเบียนเพิ่ม');
+    fill('patPlateFilter', 'ทุกทะเบียนรถ');
+    fill('afCoPlate', '— ไม่จำกัด —');
+    fill('caseAddPlateSel', '— เลือกทะเบียนจากข้อมูล —');
+    fill('repScopePlate', 'รายงานภาพรวม / รถเป้าหมายในคดี');
+  }
+
+  function inspectRecords(recordIds) {
+    const recs = recordIds.map(id => STATE.indexes.byRecordId.get(id)).filter(Boolean);
+    if (!recs.length) return;
+    $('mviModalTitle').textContent = `🔍 หลักฐานข้อมูลต้นฉบับ (${recs.length} รายการ)`;
+    $('mviModalBody').innerHTML = recs.map(r => `
+      <div style="padding:12px;background:#0a1426;border:1px solid var(--line);border-radius:10px">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <strong style="color:var(--accent)">Record ID: ${esc(r.recordId)}</strong>
+          <span class="pill mod">ไฟล์: ${esc(r.fileName)} | Sheet: ${esc(r.sheetName)} | แถวที่: ${r.rowNumber}</span>
+        </div>
+        <div class="mvi-grid3" style="font-size:12.5px">
+          <div>ทะเบียนรถ: <b>${esc(r.plate)}</b></div>
+          <div>วันเวลา: <b>${fmtFull(r.date)}</b></div>
+          <div>กล้อง: <b>${esc(r.cameraFull)}</b></div>
+          <div>พิกัดจริง: <b>${r.valid ? `${r.lat}, ${r.lon}` : 'ไม่ถูกต้อง'}</b></div>
+          <div>นำเข้าเมื่อ: <b>${fmtFull(r.importedAt)}</b></div>
+          <div>สถานะซ้ำ: <b>${r.isDup ? 'รายการซ้ำ' : 'ข้อมูลหลัก'}</b></div>
+        </div>
+        <details style="margin-top:8px">
+          <summary class="muted" style="cursor:pointer">ดูข้อมูลดิบทุกคอลัมน์จากแถวต้นฉบับ (Raw Source Row)</summary>
+          <pre style="margin:6px 0 0;padding:8px;background:#060c18;border-radius:6px;overflow:auto;font-size:11.5px">${esc(JSON.stringify(r.rawRow, null, 2))}</pre>
+        </details>
+      </div>
+    `).join('');
+    $('mviEvidenceModal').classList.add('on');
+  }
+
+  /* ---------- 16. PUBLIC CONTROLLER & NAVIGATION ---------- */
+  const MVI = {
+    importFiles,
+    switchView(viewName) {
+      document.querySelectorAll('#mviNav .mvi-tab').forEach(t =>
+        t.classList.toggle('on', t.dataset.view === viewName)
+      );
+      $('dashboardView').style.display = viewName === 'dashboard' ? 'block' : 'none';
+      document.querySelectorAll('.mvi-shell').forEach(s =>
+        s.classList.toggle('on', s.id === `view-${viewName}`)
+      );
+
+      if (viewName === 'dashboard' && typeof map !== 'undefined' && map) {
+        setTimeout(() => map.invalidateSize(), 60);
+      }
+      if (viewName === 'overlapmap') {
+        setTimeout(() => initOverlapMap(), 60);
+      }
+      if (viewName === 'rel' && !STATE.relationships.length && STATE.indexes.byPlate.size >= 2) {
+        buildAllRelationships();
+      }
+      if (viewName === 'anomaly' && !STATE.hotspots.length && STATE.normalizedRecords.length) {
+        runAnomalyAndHotspot();
+      }
+      if (viewName === 'patterns' && STATE.normalizedRecords.length) {
+        runRepeatedAndODAnalysis();
+      }
+    },
+    toggleFile(fileId, enabled) {
+      const f = STATE.sourceFiles.find(x => x.id === fileId);
+      if (f) {
+        f.enabled = enabled;
+        rebuildUnifiedDataset();
+      }
+    },
+    removeFile(fileId) {
+      STATE.sourceFiles = STATE.sourceFiles.filter(x => x.id !== fileId);
+      rebuildUnifiedDataset();
+    },
+    inspectFileSample(fileId) {
+      const f = STATE.sourceFiles.find(x => x.id === fileId);
+      if (!f) return;
+      const sampleIds = f.records.slice(0, 10).map(r => r.recordId);
+      inspectRecords(sampleIds);
+    },
+    compareWith(plateA, plateB) {
+      this.switchView('compare');
+      $('cmpPlateA').value = plateA;
+      $('cmpPlateB').value = plateB;
+      runComparisonUI();
+    },
+    sendToTimeline(platesArr) {
+      this.switchView('timeline');
+      $('tlPlatesInput').value = platesArr.join(', ');
+      renderHorizontalTimeline();
+    },
+    inspectPlateSummary(plate) {
+      const recs = (STATE.indexes.byPlate.get(plate) || []).slice(0, 10).map(r => r.recordId);
+      inspectRecords(recs);
+    },
+    inspectRecords,
+    closeModal() {
+      $('mviEvidenceModal').classList.remove('on');
+    },
+    pinToCase(type, plateA, plateB) {
+      const cur = getActiveCase();
+      if (!cur) return;
+      if (plateA && !cur.targetPlates.includes(plateA)) cur.targetPlates.push(plateA);
+      if (plateB && !cur.targetPlates.includes(plateB)) cur.targetPlates.push(plateB);
+      cur.savedItems.unshift({
+        type,
+        plateA,
+        plateB,
+        title: plateB ? `ความสัมพันธ์เส้นทาง: ${plateA} ↔ ${plateB}` : `รถเป้าหมาย: ${plateA}`,
+        detail: `บันทึกจากโมดูลวิเคราะห์ (${STATE.normalizedRecords.length} รายการในชุดข้อมูล)`,
+        savedAt: fmtFull(new Date())
+      });
+      saveCases();
+      renderCaseWorkspace();
+      alert(`📌 บันทึกลงคดี "${cur.name}" เรียบร้อยแล้ว`);
+    },
+    removeCasePlate(plate) {
+      const cur = getActiveCase();
+      if (!cur) return;
+      cur.targetPlates = cur.targetPlates.filter(p => p !== plate);
+      saveCases();
+      renderCaseWorkspace();
+    },
+    toggleCaseFile(fileId, allowed) {
+      const cur = getActiveCase();
+      if (!cur) return;
+      if (!Array.isArray(cur.allowedFileIds)) {
+        cur.allowedFileIds = STATE.sourceFiles.map(f => f.id);
+      }
+      if (allowed && !cur.allowedFileIds.includes(fileId)) cur.allowedFileIds.push(fileId);
+      if (!allowed) cur.allowedFileIds = cur.allowedFileIds.filter(id => id !== fileId);
+      saveCases();
+      rebuildUnifiedDataset();
+    },
+    removeSavedItem(idx) {
+      const cur = getActiveCase();
+      if (!cur) return;
+      cur.savedItems.splice(idx, 1);
+      saveCases();
+      renderCaseWorkspace();
+    }
+  };
+  window.MVI = MVI;
+
+  /* ---------- 17. EVENT BINDINGS ---------- */
+  document.querySelectorAll('#mviNav .mvi-tab').forEach(tab => {
+    tab.addEventListener('click', () => MVI.switchView(tab.dataset.view));
+  });
+
+  $('btnQuickMultiImport').addEventListener('click', () => MVI.switchView('files'));
+  $('mviSelectFilesBtn').addEventListener('click', () => $('file').click());
+  $('mviEnableAllFiles').addEventListener('click', () => {
+    STATE.sourceFiles.forEach(f => { f.enabled = true; });
+    rebuildUnifiedDataset();
+  });
+  $('mviCancelBatch').addEventListener('click', () => { STATE.batchAbort = true; });
+
+  // Drag & Drop Multi-file
+  const dropZone = $('mviDropZone');
+  dropZone.addEventListener('click', () => $('file').click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag');
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length) importFiles(files);
+  });
+
+  // Cross-file plate search
+  $('mfSearchBtn').addEventListener('click', () => {
+    const q = ($('mfPlateSearch').value || '').trim().toLowerCase();
+    const box = $('mfSearchResult');
+    if (!q) { box.innerHTML = ''; return; }
+    const hits = [];
+    for (const f of STATE.sourceFiles) {
+      const matchedPlates = [...f.plates].filter(p => p.toLowerCase().includes(q));
+      if (matchedPlates.length) {
+        hits.push(`<div>ไฟล์ <b>${esc(f.name)}</b> (${f.enabled ? 'เปิดใช้' : 'ปิดอยู่'}): พบทะเบียน <b>${esc(matchedPlates.join(', '))}</b></div>`);
+      }
+    }
+    box.innerHTML = hits.length
+      ? `<div class="mvi-alert info">${hits.join('')}</div>`
+      : `<div class="mvi-alert warn">ไม่พบทะเบียน "${esc(q)}" ในไฟล์ที่นำเข้า</div>`;
+  });
+
+  // Dashboard quick bridges
+  $('dashSendCompare').addEventListener('click', () => {
+    const p = $('plate').value;
+    MVI.switchView('compare');
+    if (p) $('cmpPlateA').value = p;
+  });
+  $('dashSendTimeline').addEventListener('click', () => {
+    const p = $('plate').value;
+    MVI.switchView('timeline');
+    if (p) { $('tlPlatesInput').value = p; renderHorizontalTimeline(); }
+  });
+  $('dashSendRel').addEventListener('click', () => {
+    const p = $('plate').value;
+    MVI.switchView('rel');
+    if (p) $('relFilterInput').value = p;
+    buildAllRelationships();
+  });
+  $('dashAddCase').addEventListener('click', () => {
+    const p = $('plate').value;
+    if (!p) { alert('กรุณาเลือกทะเบียนรถในตัวกรองก่อน'); return; }
+    MVI.pinToCase('vehicle', p, '');
+  });
+
+  // Comparison view events
+  $('cmpTolerance').addEventListener('change', () => {
+    $('cmpCustomTolWrap').style.display = $('cmpTolerance').value === 'custom' ? 'flex' : 'none';
+  });
+  $('btnRunCompare').addEventListener('click', runComparisonUI);
+  $('btnOpenOverlapMap').addEventListener('click', () => {
+    const pA = $('cmpPlateA').value, pB = $('cmpPlateB').value;
+    const sDate = $('cmpStart').value, eDate = $('cmpEnd').value;
+    MVI.switchView('overlapmap');
+    if (pA) $('ovPlateA').value = pA;
+    if (pB) $('ovPlateB').value = pB;
+    $('ovStart').value = sDate;
+    $('ovEnd').value = eDate;
+    if (pA && pB && pA !== pB) renderOverlapMap();
+  });
+
+  // Overlap map events
+  $('btnRenderOverlap').addEventListener('click', renderOverlapMap);
+  $('btnFitOverlap').addEventListener('click', () => {
+    const pA = $('ovPlateA').value, pB = $('ovPlateB').value;
+    const startDate = $('ovStart').value, endDate = $('ovEnd').value;
+    if (pA && pB) fitOverlapMap(analyzeVehiclePair(pA, pB, { startDate, endDate }));
+  });
+
+  // Relationship & Graph events
+  $('btnBuildRel').addEventListener('click', buildAllRelationships);
+  $('relFilterInput').addEventListener('input', renderRelationshipTable);
+
+  // Timeline events
+  $('tlAddPlateSelect').addEventListener('change', e => {
+    const val = e.target.value;
+    if (!val) return;
+    const cur = $('tlPlatesInput').value.trim();
+    const arr = cur ? cur.split(',').map(s => s.trim()).filter(Boolean) : [];
+    if (!arr.includes(val)) arr.push(val);
+    $('tlPlatesInput').value = arr.join(', ');
+    e.target.value = '';
+  });
+  $('tlZoom').addEventListener('input', e => {
+    $('tlZoomVal').textContent = `${e.target.value}%`;
+    if ($('tlPlatesInput').value.trim()) renderHorizontalTimeline();
+  });
+  $('btnRenderTimeline').addEventListener('click', renderHorizontalTimeline);
+
+  // Patterns & Anomaly & AdvFilter events
+  $('btnRunPatterns').addEventListener('click', runRepeatedAndODAnalysis);
+  $('btnRunAnomaly').addEventListener('click', runAnomalyAndHotspot);
+  $('btnRunAdvFilter').addEventListener('click', runAdvancedFilter);
+  $('btnResetAdvFilter').addEventListener('click', () => {
+    ['afPlate', 'afCamera', 'afProvince', 'afDow', 'afStart', 'afEnd', 'afTimeStart', 'afTimeEnd', 'afCoPlate'].forEach(id => { $(id).value = ''; });
+    $('afMinHits').value = 1;
+    runAdvancedFilter();
+  });
+  $('btnExportAdvCsv').addEventListener('click', () => {
+    if (!STATE.advFiltered.length) { alert('ไม่มีผลลัพธ์ให้ส่งออก'); return; }
+    const head = ['ทะเบียนรถ', 'จุดติดตั้งกล้อง', 'จังหวัด', 'วันที่', 'เวลา', 'วันในสัปดาห์', 'ไฟล์ต้นฉบับ', 'แถวที่'];
+    const body = STATE.advFiltered.map(r => [
+      r.plate, r.camera, r.province, isoLocal(r.date), fmtTime(r.date), r.date ? DOW_TH[r.date.getDay()] : '', r.fileName, r.rowNumber
+    ]);
+    const csv = '\uFEFF' + [head, ...body].map(row => row.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'advanced_filter_results.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  // Case workspace events
+  $('caseSelect').addEventListener('change', e => {
+    STATE.activeCaseId = e.target.value;
+    saveCases();
+    rebuildUnifiedDataset();
+  });
+  $('btnCaseAddPlate').addEventListener('click', () => {
+    const p = $('caseAddPlateSel').value;
+    if (!p) return;
+    const cur = getActiveCase();
+    if (!cur.targetPlates.includes(p)) cur.targetPlates.push(p);
+    saveCases();
+    renderCaseWorkspace();
+  });
+  $('btnCaseSave').addEventListener('click', () => {
+    const cur = getActiveCase();
+    cur.name = $('caseNameInput').value.trim() || cur.name;
+    cur.notes = $('caseNotes').value;
+    saveCases();
+    renderCaseWorkspace();
+    alert('💾 บันทึกข้อมูลคดีเรียบร้อยแล้ว');
+  });
+  $('btnCaseNew').addEventListener('click', () => {
+    const name = prompt('ตั้งชื่อคดีใหม่:', `คดีสืบสวนที่ ${STATE.cases.length + 1}`);
+    if (!name) return;
+    const id = 'CASE_' + Date.now();
+    STATE.cases.push({
+      id,
+      name: name.trim(),
+      createdAt: new Date().toISOString(),
+      targetPlates: [],
+      allowedFileIds: null,
+      notes: '',
+      savedItems: []
+    });
+    STATE.activeCaseId = id;
+    saveCases();
+    rebuildUnifiedDataset();
+  });
+  $('btnCaseExportJson').addEventListener('click', () => {
+    const cur = getActiveCase();
+    const blob = new Blob([JSON.stringify(cur, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `${cur.name.replace(/\s+/g, '_')}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  $('btnCaseDelete').addEventListener('click', () => {
+    if (STATE.cases.length <= 1) { alert('ไม่สามารถลบคดีหลักเพียงคดีเดียวได้'); return; }
+    if (!confirm('ยืนยันการลบคดีนี้?')) return;
+    STATE.cases = STATE.cases.filter(c => c.id !== STATE.activeCaseId);
+    STATE.activeCaseId = STATE.cases[0].id;
+    saveCases();
+    rebuildUnifiedDataset();
+  });
+
+  // Report generator events
+  $('btnGenerateReport').addEventListener('click', generateReport);
+  $('btnExportReportXlsx').addEventListener('click', () => {
+    if (!STATE.normalizedRecords.length) { alert('ไม่มีข้อมูลให้ส่งออก'); return; }
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.json_to_sheet(STATE.normalizedRecords.filter(r => !r.isDup).map(r => ({
+      'ทะเบียนรถ': r.plate,
+      'จุดติดตั้งกล้อง': r.cameraFull,
+      'จังหวัด': r.province,
+      'วันที่(พ.ศ.)': fmtDate(r.date),
+      'เวลา': fmtTime(r.date),
+      'ละติจูด': r.valid ? r.lat : '',
+      'ลองจิจูด': r.valid ? r.lon : '',
+      'ไฟล์ต้นฉบับ': r.fileName,
+      'Sheet': r.sheetName,
+      'แถวต้นฉบับ': r.rowNumber
+    })));
+    XLSX.utils.book_append_sheet(wb, ws1, 'Unified_Passage_Evidence');
+
+    if (STATE.relationships.length) {
+      const ws2 = XLSX.utils.json_to_sheet(STATE.relationships.map(r => ({
+        'Vehicle_A': r.plateA,
+        'Vehicle_B': r.plateB,
+        'Common_Cameras': r.commonCamNames.length,
+        'Shared_Distance_Km': Number(r.sharedKm.toFixed(2)),
+        'Avg_Time_Diff_Min': Number.isFinite(r.avgAbsDiffMin) ? Math.round(r.avgAbsDiffMin) : '',
+        'Similarity_Score': r.score,
+        'Similarity_Level': r.level,
+        'Relationship_Summary': r.relationshipLabel
+      })));
+      XLSX.utils.book_append_sheet(wb, ws2, 'Vehicle_Relationships');
+    }
+    XLSX.writeFile(wb, 'CSD3_Investigation_Report.xlsx');
+  });
+  $('btnExportReportCsv').addEventListener('click', () => $('export').click());
+
+  // Initialize Case Workspace on load
+  loadCases();
+  updateCaseBar();
+  renderCaseWorkspace();
 })();
 </script>
 </body>
